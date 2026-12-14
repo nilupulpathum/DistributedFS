@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 .coverage*
 build/
 dist/
@@ -14,7 +15,9 @@ dist/
 *.log
 *.jsonl
 data/
-evidence/
+/evidence/**
+!/evidence/*/
+!/evidence/*/.gitkeep
 .vscode/
 .idea/
 .DS_Store

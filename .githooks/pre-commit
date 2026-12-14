@@ -1,0 +1,12 @@
+#!/bin/sh
+# Opt in with git config --local core.hooksPath .githooks
+set -eu
+if [ -x .venv/bin/python ]; then
+    exec .venv/bin/python scripts/check_ownership.py
+elif [ -x .venv/Scripts/python.exe ]; then
+    exec .venv/Scripts/python.exe scripts/check_ownership.py
+elif command -v python3 >/dev/null 2>&1; then
+    exec python3 scripts/check_ownership.py
+else
+    exec python scripts/check_ownership.py
+fi
