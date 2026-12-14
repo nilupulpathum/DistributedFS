@@ -1,0 +1,15 @@
+**
+!src/
+!src/**
+!tests/
+!tests/**
+!config/
+!config/**
+!scripts/
+!scripts/**
+!compose.yaml
+!pyproject.toml
+!requirements*.txt
+**/__pycache__/
+**/*.egg-info/
+**/*.pyc

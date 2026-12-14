@@ -1,0 +1,21 @@
+{
+  "metadata": [
+    "metadata-1",
+    "metadata-2",
+    "metadata-3",
+    "metadata-4",
+    "metadata-5"
+  ],
+  "storage": [
+    "storage-1",
+    "storage-2",
+    "storage-3"
+  ],
+  "heartbeat_ms": 200,
+  "election_min_ms": 800,
+  "election_max_ms": 1500,
+  "suspect_ms": 1000,
+  "down_ms": 2500,
+  "rpc_ms": 500,
+  "client_ms": 5000
+}

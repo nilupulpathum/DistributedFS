@@ -1,0 +1,85 @@
+name: distributedfs
+x-node: &node
+  build: .
+  image: distributedfs:starter
+  init: true
+  networks: [cluster]
+  stop_grace_period: 5s
+
+services:
+  metadata-1:
+    <<: *node
+    environment:
+      DFS_NODE: metadata-1
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8001:8000"]
+    volumes: ["metadata-1-data:/data"]
+
+  metadata-2:
+    <<: *node
+    environment:
+      DFS_NODE: metadata-2
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8002:8000"]
+    volumes: ["metadata-2-data:/data"]
+
+  metadata-3:
+    <<: *node
+    environment:
+      DFS_NODE: metadata-3
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8003:8000"]
+    volumes: ["metadata-3-data:/data"]
+
+  metadata-4:
+    <<: *node
+    environment:
+      DFS_NODE: metadata-4
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8004:8000"]
+    volumes: ["metadata-4-data:/data"]
+
+  metadata-5:
+    <<: *node
+    environment:
+      DFS_NODE: metadata-5
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8005:8000"]
+    volumes: ["metadata-5-data:/data"]
+
+  storage-1:
+    <<: *node
+    environment:
+      DFS_NODE: storage-1
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8101:8000"]
+    volumes: ["storage-1-data:/data"]
+
+  storage-2:
+    <<: *node
+    environment:
+      DFS_NODE: storage-2
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8102:8000"]
+    volumes: ["storage-2-data:/data"]
+
+  storage-3:
+    <<: *node
+    environment:
+      DFS_NODE: storage-3
+      DFS_CONFIG: /app/config/${DFS_PROFILE:-demonstration}.json
+    ports: ["127.0.0.1:8103:8000"]
+    volumes: ["storage-3-data:/data"]
+
+networks:
+  cluster: {}
+
+volumes:
+  metadata-1-data: {}
+  metadata-2-data: {}
+  metadata-3-data: {}
+  metadata-4-data: {}
+  metadata-5-data: {}
+  storage-1-data: {}
+  storage-2-data: {}
+  storage-3-data: {}
