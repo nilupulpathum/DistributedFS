@@ -10,20 +10,20 @@ The [decision log](DECISIONS.md) records assumptions and alternatives. Both clus
 
 ## Publish and distribute
 
-The local repository started with no commits and an existing origin. The documentation baseline is on `docs/planning`. The complete starter is on `dev`. Verify remote state and private visibility, then follow [publication commands](GIT_WORKFLOW.md). Share this message once reviewed main is available:
+The local repository started with no commits and an existing origin. The documentation baseline is on `docs/planning`. The complete starter is on `dev`. Verify remote state and private visibility, then follow [publication commands](GIT_WORKFLOW.md). Share this message once reviewed dev is available:
 
-> Clone https://github.com/nilupulpathum/DistributedFS.git and open the root. Read AGENTS.md and your numbered guide from the README. Create only your assigned branch from main. Build the shared Docker image and run your guide's starter checks. Paste your entire matching prompt into a fresh coding-agent session. Verify its role lock and plan. Implement the core mechanism yourself. Complete one tested increment at a time and inspect each local commit before approving a push. Give a separate instruction to continue. Open reviewed pull requests to main.
+> Clone https://github.com/nilupulpathum/DistributedFS.git and open the root. Read AGENTS.md and your numbered guide from the README. Create only your assigned branch from dev. Build the shared Docker image and run your guide's starter checks. Paste your entire matching prompt into a fresh coding-agent session. Use START, approve the plan, then use NEXT. Use RESUME to restore your records. Implement the core mechanism yourself. Complete one tested increment at a time and inspect each local commit before approving a push. Give a separate instruction to continue. Open reviewed pull requests to dev.
 
 | Branch and ownership | Personal material | First increment |
 |---|---|---|
-| member1 · Time, ordering and clients | [Guide](roles/MEMBER_1.md) · [Prompt](agent-prompts/MEMBER_1_PROMPT.md) · [Plan](development/MEMBER_1_PLAN.md) | Define message-pair fixtures with physical inversions and an injectable clock. |
-| member2 · Consensus and metadata | [Guide](roles/MEMBER_2.md) · [Prompt](agent-prompts/MEMBER_2_PROMPT.md) · [Plan](development/MEMBER_2_PLAN.md) | Specify durable term and vote fixtures, including a restart in the same term. |
-| member3 · Fault tolerance and Docker runtime | [Guide](roles/MEMBER_3.md) · [Prompt](agent-prompts/MEMBER_3_PROMPT.md) · [Plan](development/MEMBER_3_PLAN.md) | Test identity, profile and timeout configuration against the actual Compose service names. |
-| member4 · Storage replication and consistency | [Guide](roles/MEMBER_4.md) · [Prompt](agent-prompts/MEMBER_4_PROMPT.md) · [Plan](development/MEMBER_4_PLAN.md) | Specify temporary-volume tests for a valid object, a wrong digest and a repeated put. |
+| member1 · Time, ordering and clients | [Guide](roles/MEMBER_1.md) · [Prompt](agent-prompts/MEMBER_1_PROMPT.md) · [Plan](development/member1/PLAN.md) | Define message-pair fixtures with physical inversions and an injectable clock. |
+| member2 · Consensus and metadata | [Guide](roles/MEMBER_2.md) · [Prompt](agent-prompts/MEMBER_2_PROMPT.md) · [Plan](development/member2/PLAN.md) | Specify durable term and vote fixtures, including a restart in the same term. |
+| member3 · Fault tolerance and Docker runtime | [Guide](roles/MEMBER_3.md) · [Prompt](agent-prompts/MEMBER_3_PROMPT.md) · [Plan](development/member3/PLAN.md) | Test identity, profile and timeout configuration against the actual Compose service names. |
+| member4 · Storage replication and consistency | [Guide](roles/MEMBER_4.md) · [Prompt](agent-prompts/MEMBER_4_PROMPT.md) · [Plan](development/member4/PLAN.md) | Specify temporary-volume tests for a valid object, a wrong digest and a repeated put. |
 
 M1 maintains shared contracts with review. M2 owns the authoritative metadata ledger. M3 wires services and runs integration. M4 coordinates file requests and repair. Merge tracing and transport first, voter and store components next, then the file workflow and CLI, followed by recovery, faults and measured rehearsal. See [day-by-day gates](IMPLEMENTATION_PLAN.md).
 
-## Validation record
+## Original starter validation at 972483b
 
 On the Windows preparation host with CPython 3.12.14, the following commands ran using the project virtual environment. Commands are shown relative to the repository with the environment selected.
 
@@ -47,119 +47,8 @@ git ls-files --others --exclude-standard
 - A separate workspace audit checked the inventory, relative links, prompt targets, disjoint allowlists, plan and guide stages, protocol method references, JSON examples, package pins and placeholder boundaries. A text scan checked common credential and absolute path patterns. The original and copy share SHA-256 `d191480f5ed377a9e0e929c96568d0963802b14df1abde5af463c4008fe21ab2`.
 - Docker CLI was absent. Compose CLI validation, image build and container test execution are pending. M3 starts with [Docker setup](DOCKER_SETUP.md). The local Git sandbox warned that the user's global ignore file could not be read. The project inventory was cross-checked using repository ignore rules.
 
-## Baseline inventory
+## Current inventory
 
-All 76 handoff files are shown below. Local virtual environments, build metadata, caches and Git internals are intentionally excluded.
+Run `git ls-files` for the current list and `git ls-tree -r --name-only 972483b` for the original 76-file inventory. The initial validation above describes that revision only.
 
-```text
-DistributedFS/
-├── .dockerignore
-├── .gitignore
-├── AGENTS.md
-├── Dockerfile
-├── README.md
-├── compose.yaml
-├── config/
-│   ├── demonstration.json
-│   └── development.json
-├── docs/
-│   ├── AGENT_DEVELOPMENT_PROTOCOL.md
-│   ├── ARCHITECTURE.md
-│   ├── ASSIGNMENT_ANALYSIS.md
-│   ├── DECISIONS.md
-│   ├── DEVELOPMENT_WORKFLOW.md
-│   ├── DOCKER_SETUP.md
-│   ├── GIT_WORKFLOW.md
-│   ├── HANDOFF.md
-│   ├── IMPLEMENTATION_PLAN.md
-│   ├── INTERFACES.md
-│   ├── OWNERSHIP.md
-│   ├── PROJECT_CHARTER.md
-│   ├── PROJECT_STATUS.md
-│   ├── REQUIREMENTS.md
-│   ├── RISKS.md
-│   ├── SUBMISSION_CHECKLIST.md
-│   ├── TESTING_AND_DEMO.md
-│   ├── TRACEABILITY_MATRIX.md
-│   ├── agent-prompts/
-│   │   ├── MEMBER_1_PROMPT.md
-│   │   ├── MEMBER_2_PROMPT.md
-│   │   ├── MEMBER_3_PROMPT.md
-│   │   └── MEMBER_4_PROMPT.md
-│   ├── assignment/
-│   │   └── SCS2314_Group_Assignment.pdf
-│   ├── development/
-│   │   ├── MEMBER_1_PLAN.md
-│   │   ├── MEMBER_2_PLAN.md
-│   │   ├── MEMBER_3_PLAN.md
-│   │   └── MEMBER_4_PLAN.md
-│   └── roles/
-│       ├── MEMBER_1.md
-│       ├── MEMBER_2.md
-│       ├── MEMBER_3.md
-│       └── MEMBER_4.md
-├── pyproject.toml
-├── requirements-dev.txt
-├── requirements.txt
-├── scripts/
-│   ├── cluster.py
-│   ├── demo.py
-│   ├── faults.py
-│   └── workload.py
-├── src/
-│   └── distributedfs/
-│       ├── __init__.py
-│       ├── client/
-│       │   └── __init__.py
-│       ├── common/
-│       │   ├── __init__.py
-│       │   ├── errors.py
-│       │   ├── messages.py
-│       │   ├── models.py
-│       │   └── protocols.py
-│       ├── consensus/
-│       │   └── __init__.py
-│       ├── fault_tolerance/
-│       │   └── __init__.py
-│       ├── metadata/
-│       │   └── __init__.py
-│       ├── networking/
-│       │   └── __init__.py
-│       ├── observability/
-│       │   └── __init__.py
-│       ├── ordering/
-│       │   └── __init__.py
-│       ├── replication/
-│       │   └── __init__.py
-│       ├── runtime/
-│       │   ├── __init__.py
-│       │   └── __main__.py
-│       └── storage/
-│           └── __init__.py
-└── tests/
-    ├── client/
-    │   └── __init__.py
-    ├── consensus/
-    │   └── __init__.py
-    ├── contracts/
-    │   ├── __init__.py
-    │   └── test_starter.py
-    ├── fault_tolerance/
-    │   └── __init__.py
-    ├── integration/
-    │   └── __init__.py
-    ├── metadata/
-    │   └── __init__.py
-    ├── networking/
-    │   └── __init__.py
-    ├── observability/
-    │   └── __init__.py
-    ├── ordering/
-    │   └── __init__.py
-    ├── replication/
-    │   └── __init__.py
-    ├── runtime/
-    │   └── __init__.py
-    └── storage/
-        └── __init__.py
-```
+The four student directories now contain PLAN.md, PROGRESS.md and VIVA_NOTES.md. Read [workflow gates](DEVELOPMENT_WORKFLOW.md), [Git and CI instructions](GIT_WORKFLOW.md), [the daily calendar](IMPLEMENTATION_PLAN.md), [the contract proposal process](contract-changes/README.md) and [evidence guidance](results/README.md). Live CI, Docker, repository settings and member identity mapping require verification after publication.

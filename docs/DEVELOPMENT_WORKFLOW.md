@@ -1,8 +1,33 @@
-# Development sequence
+# From one task to a demonstrated feature
 
-1. Maintainer follows [publication steps](GIT_WORKFLOW.md). Each member clones, checks their identity and creates exactly one personal branch. No shared account.
-2. Follow [Docker setup](DOCKER_SETUP.md), build the image and run contract tests. Open the repository root in your agent and paste only your [matching prompt](../README.md#member-start).
-3. Start with [role lock and one-loop rules](AGENT_DEVELOPMENT_PROTOCOL.md). Inspect the seeded personal plan and dependency contracts. Students own the academic code. Use fake peers only inside owned tests.
-4. For a contract gap, send the current shape, counterexample, smallest fix, affected owners, compatibility and proposed test for [review](INTERFACES.md#contract-change-gate). Continue independent tasks only after a new loop is authorized.
-5. Commit tested increments. Explicit approval precedes each push. Follow [Git review](GIT_WORKFLOW.md) and [integration gates](IMPLEMENTATION_PLAN.md). Run the full suite after each merge. M3 assembles the running services. The owner of a failing interface fixes it on their own branch.
-6. Record measured evidence locally under ignored evidence/ by trial and commit. Include summarized results and relevant redacted extracts in the group report. Never commit private submission details.
+Start with [Git setup](GIT_WORKFLOW.md), [Docker setup](DOCKER_SETUP.md) and the [matching prompt](../README.md#member-start). The agent follows the [one-loop protocol](AGENT_DEVELOPMENT_PROTOCOL.md). Each student owns their academic work and keeps their own records. Use the [calendar](IMPLEMENTATION_PLAN.md) to run early integration trials while independent development continues.
+
+| Phase | Required evidence to advance |
+|---|---|
+| 0 · Understand | Explain the upload path, own mechanism, two neighbouring interfaces, allowed files and active branch. |
+| 1 · Plan | Student approves an ordered plan of small changes, dependencies, acceptance tests and commit subjects. |
+| 2 · Foundations | Focused tests exercise real boundary code and test doubles. Run the first real inter-container exchange as soon as transport is ready. |
+| 3 · Core | Student-authored mechanism passes normal, boundary and failure tests. Student explains the invariant and an alternative. |
+| 4 · Integration | Record a reviewed dev revision and reproducible exchange with real peer implementations in Docker. |
+| 5 · Evaluation | Complete assigned [experiments](TESTING_AND_DEMO.md), reconcile outcomes and retain measurements and limitations. |
+| 6 · Academic sign-off | Personal report section, sanitized evidence, three viva answers and presentation rehearsal reviewed by a peer. |
+
+Apply these gates per feature. A completed local component may still be waiting on another owner's work. Track that explicitly in PROGRESS.md. Never report a mock run as integrated.
+
+## Definition of done
+
+**Before the local commit**
+
+- [ ] One feature meets the stated acceptance criterion. Normal behaviour, edge cases, relevant faults and regressions pass. Record any genuinely inapplicable tests with reasons.
+- [ ] No unrelated edits. Branch, staged paths and typed contracts checked. Shared changes used [contract review](contract-changes/README.md).
+- [ ] The student can explain correctness, failure behaviour, trade-offs and peer dependencies. Personal records reflect the work and tests.
+
+**After the local commit**
+
+- [ ] Verify hash and subject. Ask permission to push the exact pending commits. Record any pending decision when resuming. A declined push leaves the commit local.
+- [ ] List the integration owner, actual dependency, unresolved limits and next small task. Wait for NEXT.
+
+**Before integration or evaluation claims**
+
+- [ ] Approved push and peer-reviewed PR into dev. Required CI checks pass. Run the real interface with its consumer and record the revision and result.
+- [ ] Use the relevant experiment in [the runbook](TESTING_AND_DEMO.md) and retain [sanitized results](results/README.md) before claiming measured behaviour. Promote only a rehearsed milestone from dev to main.

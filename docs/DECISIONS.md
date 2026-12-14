@@ -15,4 +15,8 @@ All entries describe targets. Team approval covers Docker, split clusters, numbe
 | Evaluation within three weeks | argparse CLI, JSON lines, pytest, pytest-asyncio and PyYAML for configuration tests | GUI and monitoring platforms add dependencies without improving required evidence. Real containers still need separate testing. |
 | Independent roles and authorship | member1–member4, standardized small loops, human push and continuation decisions | Large generated changes obscure student contributions. More frequent reviews cost time. |
 
+## Approved development update
+
+Member branches start from dev and integrate into dev by reviewed PR. Reserve main for stable promotions and freeze docs/planning. This introduces a second review gate while protecting rehearsal revisions. Split integration tests by mechanism, keep Docker fixtures with M3 and require explicit plan, push and continuation decisions. Progress and viva records support session recovery and individual assessment. Ruff and automated ownership checks catch common mistakes. Reviewers still verify authorship and academic understanding. @nilupulpathum is the interim GitHub reviewer until all four handles are supplied.
+
 Assume trusted local HTTP, crash/restart, eventual communication, small workloads and persistent volumes. Timing and consistency claims remain hypotheses until tested. Log any approved change here with the rationale, owner and impacted contracts.

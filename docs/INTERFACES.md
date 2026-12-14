@@ -91,4 +91,4 @@ Example `{"code":"not_leader","detail":"leadership changed","leader":"metadata-2
 
 ## Contract change gate
 
-Document the failing case, current limitation, smallest proposed diff, affected members, compatibility and tests. Obtain explicit agreement of affected people and team approval for scope changes. M1 updates common definitions, examples and contract tests together in a reviewed commit. Notify all branches before adopting. Never work around an unsigned change with duplicate production models.
+Use the [CR template](contract-changes/TEMPLATE.md) and [review procedure](contract-changes/README.md). Document the failing case, current limitation, smallest proposed diff, affected members, compatibility and tests. Obtain explicit agreement of affected people and team approval for scope changes. M1 updates common definitions, examples and contract tests together in a reviewed commit. Notify all branches before adopting. Never work around an unsigned change with duplicate production models.

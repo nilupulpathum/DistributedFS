@@ -1,6 +1,6 @@
 # Member 2 plan · Consensus and metadata
 
-Branch `member2`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../OWNERSHIP.md).
+Branch `member2`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
 
 **Next increment** — Specify durable term and vote fixtures, including a restart in the same term.
 
@@ -17,8 +17,10 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 **Initial dependency strategy** — Use an injected monotonic scheduler, deterministic election draws, scripted per-peer HTTP responses and an isolated SQLite path. Make duplicated and delayed replies explicit.
 
-**Validation** — `python -m pytest -q tests/contracts tests/consensus tests/metadata`. Add focused tests before claiming implementation.
+**Validation** — `python -m pytest -q tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"`. Add focused tests before claiming implementation.
 
-## Progress journal
+## Checkpoints
 
-No member implementation or test results yet. Append one entry per increment with date, loop, work, actual tests, results, blockers, integration notes and next task. Include the previous commit hash and push decision in the next entry so a commit never needs its own future hash. Verify the latest hash via `git log -1 --oneline`.
+Propose a personal plan on START. Wait for approval and NEXT. Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Divide each stage into single tested changes before starting it.
+
+Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md). No approval or completed feature is implied by this seeded backlog.

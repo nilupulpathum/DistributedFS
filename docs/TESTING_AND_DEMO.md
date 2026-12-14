@@ -1,6 +1,6 @@
 # Test and demonstration runbook
 
-**Planned experiments. No distributed results yet.** [Starter checks](DOCKER_SETUP.md) validate structure. Later run `python -m pytest -q` for component and integration tests, with live tests marked cluster and gated on an explicitly running project. M3 owns integration. Each member owns their unit tests. Use injected monotonic time, seeded election draws, scripted network replies and separate temporary volume paths. Avoid sleeps as assertions. Poll to bounded deadlines and retain every failure.
+**Planned experiments. No distributed results yet.** [Starter checks](DOCKER_SETUP.md) validate structure. Later run `python -m pytest -q` for component and integration tests, with live tests marked cluster and gated on an explicitly running project. M3 owns the shared Docker fixtures and lifecycle checks. Each member owns their own unit tests and [integration suite](OWNERSHIP.md). Run `python -m pytest -q -m "not cluster"` before the services exist. Later run `python -m pytest -q -m cluster tests/integration` against the explicitly started project. Follow the [evidence checklist](results/README.md). Use injected monotonic time, seeded election draws, scripted network replies and separate temporary volume paths. Avoid sleeps as assertions. Poll to bounded deadlines and retain every failure.
 
 ## Future operator interface
 

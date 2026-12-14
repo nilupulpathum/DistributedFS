@@ -20,14 +20,18 @@ See [Docker setup and host test alternative](docs/DOCKER_SETUP.md). The quick st
 
 ## Member start
 
-Read [AGENTS.md](AGENTS.md), then your guide. Create your personal branch from reviewed main as described in the guide. Open the cloned root in a coding agent and paste that row's entire prompt. Check the printed role lock. Students write their own mechanisms. Each tested increment ends in a local commit and an explicit push question. Starting another increment requires a separate instruction.
+Read [AGENTS.md](AGENTS.md), then your guide. Create your personal branch from `origin/dev` as described in the guide. Open the cloned root in a coding agent and paste that row's entire prompt. Use START to check the role lock and approve the plan. Use NEXT for one increment or RESUME to restore progress. Member PRs target dev. A reviewed milestone moves from dev to main. Students write their own mechanisms. Each tested increment ends in a local commit and an explicit push question. Starting another increment requires a separate instruction.
 
-| Branch | Responsibility | Guide | Prompt | Persistent plan |
+| Branch | Responsibility | Guide | Prompt | Records |
 |---|---|---|---|---|
-| member1 | Time, ordering and clients | [Guide 1](docs/roles/MEMBER_1.md) | [Prompt 1](docs/agent-prompts/MEMBER_1_PROMPT.md) | [Plan 1](docs/development/MEMBER_1_PLAN.md) |
-| member2 | Consensus and metadata | [Guide 2](docs/roles/MEMBER_2.md) | [Prompt 2](docs/agent-prompts/MEMBER_2_PROMPT.md) | [Plan 2](docs/development/MEMBER_2_PLAN.md) |
-| member3 | Fault tolerance and Docker runtime | [Guide 3](docs/roles/MEMBER_3.md) | [Prompt 3](docs/agent-prompts/MEMBER_3_PROMPT.md) | [Plan 3](docs/development/MEMBER_3_PLAN.md) |
-| member4 | Storage replication and consistency | [Guide 4](docs/roles/MEMBER_4.md) | [Prompt 4](docs/agent-prompts/MEMBER_4_PROMPT.md) | [Plan 4](docs/development/MEMBER_4_PLAN.md) |
+| member1 | Time, ordering and clients | [Guide 1](docs/roles/MEMBER_1.md) | [Prompt 1](docs/agent-prompts/MEMBER_1_PROMPT.md) | [Plan](docs/development/member1/PLAN.md) · [Progress](docs/development/member1/PROGRESS.md) · [Viva](docs/development/member1/VIVA_NOTES.md) |
+| member2 | Consensus and metadata | [Guide 2](docs/roles/MEMBER_2.md) | [Prompt 2](docs/agent-prompts/MEMBER_2_PROMPT.md) | [Plan](docs/development/member2/PLAN.md) · [Progress](docs/development/member2/PROGRESS.md) · [Viva](docs/development/member2/VIVA_NOTES.md) |
+| member3 | Fault tolerance and Docker runtime | [Guide 3](docs/roles/MEMBER_3.md) | [Prompt 3](docs/agent-prompts/MEMBER_3_PROMPT.md) | [Plan](docs/development/member3/PLAN.md) · [Progress](docs/development/member3/PROGRESS.md) · [Viva](docs/development/member3/VIVA_NOTES.md) |
+| member4 | Storage replication and consistency | [Guide 4](docs/roles/MEMBER_4.md) | [Prompt 4](docs/agent-prompts/MEMBER_4_PROMPT.md) | [Plan](docs/development/member4/PLAN.md) · [Progress](docs/development/member4/PROGRESS.md) · [Viva](docs/development/member4/VIVA_NOTES.md) |
+
+## Review and testing
+
+The [Git workflow](docs/GIT_WORKFLOW.md) covers the opt-in pre-commit hook, staged path check, PR targets and CI commands. Use the host Python environment for Git checks. [Contract changes](docs/contract-changes/README.md) require affected owners to agree. Keep [experimental evidence](docs/results/README.md) separate from starter tests.
 
 ## Planned system
 

@@ -13,7 +13,7 @@ docker compose run --rm --no-deps metadata-1 python -m pytest -q
 
 All services share the same teaching image, which includes tests and development dependencies. Rebuild after editing because source is copied. The run command replaces the pending entry point. **Starting services now intentionally exits with a starter message.** No API listens yet. If Docker is unavailable, use the host checks for contract work only.
 
-### Optional host checks
+### Host checks for contributors
 
 ```bash
 python -m venv .venv
@@ -27,7 +27,7 @@ python -m pip check
 python -m pytest -q
 ```
 
-The project metadata declares package ranges. requirements.txt pins runtime and requirements-dev.txt pins the full teaching environment including tests. Change these together after approval.
+Run Git-based ownership and repository checks from the host clone. The Docker build intentionally excludes Git history and planning documents. The project metadata declares package ranges. requirements.txt pins runtime and requirements-dev.txt pins the full teaching environment including tests and Ruff. Change these together after approval.
 
 ## After member implementation
 

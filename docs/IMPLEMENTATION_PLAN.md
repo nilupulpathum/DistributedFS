@@ -12,7 +12,26 @@ Day 1 is team kickoff, not an inferred calendar date. Confirm the Week 12 cutoff
 | 5 Failure testing | Days 14–17 | E3,E5 | E1,E2 | E4,E7 and timing | E0,E6 | All five challenges attempted by day 14, measured repeats and fixes by day 17 |
 | 6 Submission | Days 18–21 | Assemble video | Assemble PDF | Package and verify | Recalculate evidence | Day 18 report, 19 recording, 20 clean rehearsal, 21 submission buffer |
 
-Each member records design choices and measurements as they work and writes their own section. Review daily. If the day-7 election or day-11 create gate slips, pair-review the failing interface, freeze nonessential conveniences and retain every mandatory scenario. Do not weaken quorum or omit fault evidence to meet the date.
+Each member records design choices and measurements as they work and writes their own section. Review daily. If the day-5 election or day-11 create gate slips, pair-review the failing interface, freeze nonessential conveniences and retain every mandatory scenario. Do not weaken quorum or omit fault evidence to meet the date.
+
+## Daily checks during integration
+
+| Day | Owner and observable outcome |
+|---|---|
+| 1 | All clone from dev, check identity and build the Docker image. Run the starter tests and record available laptop resources. |
+| 2 | All approve personal plans and test their path boundaries. M2 demonstrates the restart fixture. |
+| 3 | M3 records a real HTTP exchange between containers. Record runtime resource usage as services come online. |
+| 4 | M1 and M3 match stamped requests and replies by message ID. |
+| 5 | M2 shows one leader elected among three voters and a durable vote across restart. |
+| 6 | M4 stores and fetches bytes from an independent store and verifies the digest. |
+| 7 | M2 and M4 trace a metadata-to-store request and receipt over the real network. |
+| 8–9 | Connect receipt verification to quorum submission. By day 9 show a replicated create in the committed catalog. |
+| 10–11 | All integrate CLI retry and download. By day 11 race two namesake uploads, list one winner and verify bytes. |
+| 12 | M2 and M3 recover service after killing the current leader during writes. |
+| 13 | M3 splits and heals the eight-container topology. M1 demonstrates skew. |
+| 14 | All run E1–E5 and record gaps, failures and next owners. |
+
+Use [phase gates](DEVELOPMENT_WORKFLOW.md) to distinguish prerequisites, integrated results and measurements. M3 coordinates the environment. Each role owns its distributed checks. Keep days 15–21 for repeat trials, fixes and submission as scheduled above.
 
 ## Merge sequence
 

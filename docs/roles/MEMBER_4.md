@@ -11,19 +11,19 @@ git clone https://github.com/nilupulpathum/DistributedFS.git
 cd DistributedFS
 git fetch origin
 git branch -a
-git switch -c member4 origin/main --no-track
+git switch -c member4 origin/dev --no-track
 docker compose config --quiet
 docker compose build metadata-1
-docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication
+docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"
 ```
 
-Use the creation command only for a new branch. If already published, use `git switch --track origin/member4`. For an existing local branch use `git switch member4`. Build installs dependencies. Rebuild after edits. For host tests use Python 3.12, `python -m venv .venv`, activate per [Docker setup](../DOCKER_SETUP.md), then `python -m pip install -r requirements-dev.txt -e .` and `python -m pytest -q tests/contracts tests/storage tests/replication`. Initially only contract tests run.
+Use the creation command only for a new branch. If already published, use `git switch --track origin/member4`. For an existing local branch use `git switch member4`. Build installs dependencies. Rebuild after edits. For host tests use Python 3.12, `python -m venv .venv`, activate per [Docker setup](../DOCKER_SETUP.md), then `python -m pip install -r requirements-dev.txt -e .` and `python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"`. Initially only contract tests run.
 
-Open the cloned root in your preferred coding agent. Paste the full [Member 4 prompt](../agent-prompts/MEMBER_4_PROMPT.md). Verify its role lock before development.
+Open the cloned root in your preferred coding agent. Paste the full [Member 4 prompt](../agent-prompts/MEMBER_4_PROMPT.md). Verify its role lock before development. START is read-only. Approve the plan, then use NEXT for one increment. Recover with RESUME, [progress](../development/member4/PROGRESS.md) and [viva notes](../development/member4/VIVA_NOTES.md). Use a host Python environment for the Git checks. Review the [optional hook](../GIT_WORKFLOW.md) before enabling it.
 
 ## Exact write boundary
 
-`src/distributedfs/storage/`, `src/distributedfs/replication/`, `tests/storage/`, `tests/replication/`, `docs/development/MEMBER_4_PLAN.md`.
+`src/distributedfs/storage/`, `src/distributedfs/replication/`, `tests/storage/`, `tests/replication/`, `tests/integration/replication/`, `docs/development/member4/`.
 
 Everything else is read-only, including common/, other tests, plans, instructions and dependency files. Follow [ownership](../OWNERSHIP.md) and [one-loop rules](../AGENT_DEVELOPMENT_PROTOCOL.md). Do not implement another person's work or silently change a contract.
 
@@ -38,7 +38,7 @@ Everything else is read-only, including common/, other tests, plans, instruction
 | 5 | `src/distributedfs/replication/` | Add listing and verified download fallback | Frozen catalog | Corrupt first copy skipped, all bad fail visibly |
 | 6 | `src/distributedfs/replication/` | Student implements repair of missing and damaged copies | Recovery callback and verified source | Third copy restored, no change to committed metadata |
 
-These stages may span several commits. Start with one increment. Specify temporary-volume tests for a valid object, a wrong digest and a repeated put. Refine the [personal plan](../development/MEMBER_4_PLAN.md) before editing production code.
+These stages may span several commits. Start with one increment. Specify temporary-volume tests for a valid object, a wrong digest and a repeated put. Refine the [personal plan](../development/member4/PLAN.md) before editing production code.
 
 ## Interfaces, independent work and integration
 
@@ -56,8 +56,10 @@ Agree on receipt, ledger and catalog examples with M2. Give M3 storage handlers,
 
 ## Before a pull request
 
+Target `dev` from `member4`. Maintain `tests/integration/replication/` and share fixtures through M3. Run `python scripts/check_ownership.py --member 4` on the staged change. Attach [sanitized evidence](../results/README.md) when available.
+
 - [ ] Review personal authorship, lock, branch and changed paths.
 - [ ] Meet the exit condition for this slice, including regression tests and real results.
-- [ ] Update plan, list integration dependencies and disclose unfinished work.
+- [ ] Update plan, progress and viva notes, list integration dependencies and disclose unfinished work.
 - [ ] Commit one small change, request explicit push approval and wait.
 - [ ] Follow [Git review](../GIT_WORKFLOW.md). Supply reproducible evidence and request adjacent-owner review. For final sign-off, complete all stages, own report section and viva rehearsal.
