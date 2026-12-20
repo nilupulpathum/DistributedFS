@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 4. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 5. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -155,6 +155,39 @@ question. A vote still requires an eligible candidate, a valid election term
 and a compatible previous vote. The 14 local tests do not establish that a
 cluster can elect a leader.
 
+### Task 5 · Receiving a vote request
+
+**1. How can two candidates race without both receiving a vote?**
+
+Suppose B and C both ask A for a vote in term 3. Both logs qualify. A's
+single SQLite worker runs one decision at a time. If B wins the race, A
+persists `(3, B)` before returning a grant. C then finds a vote for B and
+receives a refusal. An in-memory lock alone would forget the decision on restart.
+The configured voter list also matters. A fifth voter belongs to the demo
+cluster but cannot advance a three-voter development node's term.
+
+**2. Can a higher-term request be refused without wasting the vote?**
+
+Yes. A first adopts the higher term and clears the prior term's vote.
+If B's last log entry is too old, A replies with its current term and
+`granted=False`. A can still grant C a vote in that term if C qualifies.
+An unreadable local log is a different case. A cannot judge freshness and
+reports an operational error instead of assuming its log is empty.
+
+**3. What if the candidate times out while the voter is saving?**
+
+The caller can stop waiting while the worker continues. A saved vote still
+counts as the voter's one choice in that term. A retry by the original
+candidate can receive the same grant if it still qualifies. The candidate
+must count that voter only once. A failed write blocks further decisions
+until recovery because the voter cannot safely confirm what reached disk.
+
+**Walkthrough** — Follow [VoteHandler.vote](../../../src/distributedfs/consensus/voting.py)
+through [TermTracker.record_vote](../../../src/distributedfs/consensus/terms.py).
+Compare the [race and timeout tests](../../../tests/consensus/test_voting.py).
+The tests cover one receiving voter with real SQLite and an injected log tail.
+They do not demonstrate a majority election or network failover.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -163,3 +196,4 @@ cluster can elect a leader.
 | Task 2 · Persistence and recovery | Pending | | |
 | Task 3 · Higher terms and stepping down | Pending | | |
 | Task 4 · Candidate log freshness | Pending | | |
+| Task 5 · Receiving RequestVote | Pending | | |

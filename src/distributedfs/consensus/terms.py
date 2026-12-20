@@ -28,6 +28,22 @@ class TermTracker:
         """Last confirmed durable state, including any vote from before restart."""
         return self._state
 
+    def _persist(self, state: ElectionState) -> None:
+        # Leave the voter unavailable if the outcome of a write is uncertain.
+        self._failed = True
+        self._store.save_state(state)
+        self._state = state
+        self._failed = False
+
+    def record_vote(self, candidate: Voter) -> bool:
+        """Record an eligible candidate in the observed term before acknowledging."""
+        if self._failed:
+            raise RuntimeError("Voter unavailable after persistence failure")
+        if self.state.voted_for is not None:
+            return self.state.voted_for == candidate
+        self._persist(ElectionState(self.state.current_term, candidate))
+        return True
+
     def observe(self, message: RaftMessage) -> Literal["stale", "current", "advanced"]:
         """Check the term before processing an RPC body or counting a reply.
 
@@ -44,11 +60,7 @@ class TermTracker:
             # Relinquish authority even if the disk cannot record the new term.
             self.role = "follower"
             self.leader = None
-            self._failed = True
-            new_state = ElectionState(message.term, None)
-            self._store.save_state(new_state)
-            self._state = new_state
-            self._failed = False
+            self._persist(ElectionState(message.term, None))
 
         # A vote request identifies a candidate, never an established leader.
         if isinstance(message, AppendEntriesRequest):

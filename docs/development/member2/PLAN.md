@@ -41,9 +41,19 @@ Intended commit — `feat(consensus): handle higher Raft terms and step down`
 [tests](../../../tests/consensus/test_freshness.py) passed locally. A newer
 last entry term wins even against a longer log. Equal terms require an equal
 or higher last index. Use the last stored entry, including any uncommitted
-suffix. Voting and durable log storage remain separate tasks.
+suffix. Pushed as `ba26247`. Viva deferred.
 
 Intended commit — `feat(consensus): check candidate log freshness`
+
+## Task 5 · Receive RequestVote
+
+[VoteHandler](../../../src/distributedfs/consensus/voting.py) combines configured
+membership, term handling, previous votes and log freshness. The voter commits
+its decision before replying. [Tests](../../../tests/consensus/test_voting.py)
+exercise concurrent candidates, retries, restart and failures with real SQLite
+and an injected log reader. Locally tested. Understanding confirmed, viva deferred.
+
+Intended commit — `feat(consensus): persist and validate Raft votes`
 
 ## Approved sequence
 
@@ -68,6 +78,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover voting, then elections separately.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover starting an election and recording the candidate's self-vote.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

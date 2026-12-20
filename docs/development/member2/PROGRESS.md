@@ -1,7 +1,33 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–3 were pushed. Task 4 passed local checks.
+Branch `member2`. Tasks 1–4 were pushed. Task 5 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-20 · Task 5 · Receiving RequestVote (A03, D2)
+
+Task 4 commit `ba26247` was approved and pushed to `origin/member2`.
+The student requested the core code and deferred the viva. The agent created
+`src/distributedfs/consensus/voting.py` and `tests/consensus/test_voting.py`,
+and extended `src/distributedfs/consensus/terms.py` to persist a vote and keep
+the tracker's confirmed state synchronized. No shared contracts changed.
+
+The initial test run failed collection because the voting module did not exist.
+Final host commands used Python 3.12 with a fresh temporary directory per run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_voting.py` — 10 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 75 passed including the 10 above.
+- `python -m ruff check .` — passed.
+
+Concurrent candidates received one grant. A separate connection could read
+the grant before shutdown. The restarted voter denied a rival and confirmed
+the original request. Both profiles were tested. Tests supplied the log tail
+and simulated read failure, disk failure and a delayed decision. Docker was
+unavailable. No live HTTP, durable log or full election ran.
+
+Integration requires M3 to verify envelope sender against candidate before
+dispatch. M2 must wire the actual log reader and share one serialized worker
+with the SQLite connection and term tracker. The caller owns worker shutdown.
+Next increment is the candidate's election start and durable self-vote.
 
 ## 2026-12-20 · Task 4 · Candidate log freshness (A03, D2)
 
