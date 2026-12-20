@@ -1,7 +1,30 @@
 # Member 2 · Progress
 
-Branch `member2`. Both tasks passed local checks. The student confirmed
-understanding and requested commits for both tasks. Viva practice remains deferred.
+Branch `member2`. Tasks 1 and 2 were pushed. Task 3 passed local checks.
+The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-20 · Task 3 · Term transitions (A03, D2)
+
+Task 2 commit `f6e9ff7` was approved and pushed to `origin/member2`.
+The student requested Task 3 and deferred the viva. The agent wrote
+`src/distributedfs/consensus/terms.py` and `tests/consensus/test_terms.py`.
+The first test run failed collection because the new module did not exist yet.
+
+All three roles adopt a higher term from any of the four peer message types.
+The tests check a jump from term 3 to 7, reopening the same file, delayed
+traffic, duplicate heartbeats and failure to save. Only the disk error was
+injected. No live peers or elections ran. Docker was unavailable.
+
+Host Python 3.12.14 with a fresh temporary directory for each command:
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_terms.py` — 16 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 51 passed including the 16 above.
+- `python -m ruff check .` — passed.
+
+No shared interface changed. Future handlers must validate peer identity and
+serialize tracker access on the SQLite worker. Discard stale replies and
+responses belonging to a superseded round. A persistence failure requires
+stopping voter service until recovery. Next task is candidate log freshness.
 
 ## 2026-12-20 · Task 2 · Local SQLite persistence (D2, A03)
 

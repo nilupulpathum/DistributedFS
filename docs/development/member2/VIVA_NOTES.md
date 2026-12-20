@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 and 2. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 3. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -85,9 +85,41 @@ that vote in the same term raises an error. The transaction rolls back on error.
 **Follow-up practice** — Why reserve the writer before reading? What happens
 if the saved row is missing? Which crash scenario did the subprocess test cover?
 
+### Task 3 · Higher terms and stepping down
+
+**1. Why must a leader step down even when a follower rejects its request?**
+
+Suppose A leads in term 3. B rejects A's append request and reports term 7.
+The rejection says B did not accept that append. The term tells A that its
+leadership is outdated. A becomes a follower, discards its leader hint and
+saves term 7 with no vote. B's reply gives no evidence that B is the leader.
+When A restarts it remembers term 7 and starts as a follower.
+
+**2. When can the role change while the vote stays the same?**
+
+A candidate in term 3 can receive a valid term-3 heartbeat from the elected
+leader. It follows that leader and keeps its original vote. Erasing the vote
+would let it vote twice in one term. A delayed term-2 heartbeat changes nothing.
+An equal-term vote reply alone does not establish leadership.
+
+**3. What happens if the disk fills while saving a higher term?**
+
+The old leader relinquishes authority first. The write error reaches the
+caller. The tracker keeps its last confirmed state for inspection and blocks
+further messages. Continuing with the older term could cause unsafe decisions.
+The runtime must stop serving requests until the voter can recover safely.
+
+**Code walkthrough** — Open [observe](../../../src/distributedfs/consensus/terms.py)
+and trace a rejected append reply through the term comparison, SQLite save
+and role change. Compare it with an append request that identifies a leader.
+[The 16 local tests](../../../tests/consensus/test_terms.py) cover typed messages
+and real database reopening. They do not demonstrate a network election,
+timer cancellation or agreement among multiple voters.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
 |---|---|---|---|
 | Task 1 · Voting and retries | Pending | | |
 | Task 2 · Persistence and recovery | Pending | | |
+| Task 3 · Higher terms and stepping down | Pending | | |
