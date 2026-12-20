@@ -31,9 +31,19 @@ Local tests passed on `member2`. [TermTracker](../../../src/distributedfs/consen
 checks validated requests and replies against the saved term. A newer term
 requires a durable update and follower status. Delayed messages cannot roll
 state back. [Tests](../../../tests/consensus/test_terms.py) use temporary SQLite
-files, typed messages and one simulated disk failure. Understanding confirmed, viva deferred.
+files, typed messages and one simulated disk failure. Pushed as `78ac683`. Viva deferred.
 
 Intended commit — `feat(consensus): handle higher Raft terms and step down`
+
+## Task 4 · Candidate log freshness
+
+[Freshness check](../../../src/distributedfs/consensus/freshness.py) and
+[tests](../../../tests/consensus/test_freshness.py) passed locally. A newer
+last entry term wins even against a longer log. Equal terms require an equal
+or higher last index. Use the last stored entry, including any uncommitted
+suffix. Voting and durable log storage remain separate tasks.
+
+Intended commit — `feat(consensus): check candidate log freshness`
 
 ## Approved sequence
 
@@ -58,6 +68,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover candidate log freshness, then voting and elections separately.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover voting, then elections separately.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

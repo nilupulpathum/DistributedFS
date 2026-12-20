@@ -1,7 +1,31 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1 and 2 were pushed. Task 3 passed local checks.
+Branch `member2`. Tasks 1–3 were pushed. Task 4 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-20 · Task 4 · Candidate log freshness (A03, D2)
+
+Task 3 commit `78ac683` was approved and pushed to `origin/member2`. The
+student requested Task 4 and deferred the viva. The agent wrote
+`src/distributedfs/consensus/freshness.py` and `tests/consensus/test_freshness.py`.
+The first test run failed collection because the module did not exist yet.
+
+The comparison uses the existing RequestVoteRequest and LogEntry contracts.
+It rejects inconsistent empty-log fields and entries from a future term.
+Thirteen cases use typed inputs. One test uses TermTracker with temporary SQLite
+to verify that a higher election term can accompany a stale log without
+recording a vote. No shared contracts, dependencies or peer code changed.
+
+Host Python 3.12 with a fresh temporary directory per run:
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_freshness.py` — 14 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 65 passed including the 14 above.
+- `python -m ruff check .` — passed.
+
+Docker was unavailable. Tests supply the local last entry directly. No live
+RPC or complete election ran. Next connect the check to the Member 2 vote
+handler alongside term and previous-vote checks. A failed log read must never
+be treated as an empty log.
 
 ## 2026-12-20 · Task 3 · Term transitions (A03, D2)
 

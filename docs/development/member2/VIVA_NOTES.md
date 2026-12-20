@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 3. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 4. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -116,6 +116,45 @@ and role change. Compare it with an append request that identifies a leader.
 and real database reopening. They do not demonstrate a network election,
 timer cancellation or agreement among multiple voters.
 
+### Task 4 · Candidate log freshness
+
+**1. Can a shorter log be more up to date?**
+
+Yes. Compare the terms of the final entries first. Only when those terms
+match does the index decide. Suppose the voter ends at term 4, index 8.
+
+| Candidate last term | Last index | Passes freshness? | Reason |
+|---|---|---|---|
+| 3 | 20 | No | The longer log ends in an older term. |
+| 5 | 7 | Yes | The shorter log ends in a newer term. |
+| 4 | 7 | No | Same term, lower index. |
+| 4 | 8 | Yes | Equal is sufficient. |
+
+Choosing by length alone would favour the first candidate over the second.
+Raft uses this voting restriction together with majority overlap and log
+replication rules to protect committed entries.
+
+**2. Why can a voter advance to term 9 and still deny a candidate?**
+
+The election term describes the current round. The last log term describes
+when the final entry was created. In the [test](../../../tests/consensus/test_freshness.py),
+the voter advances from term 5 to 9 and clears its old vote. The candidate's
+log ends in term 3 while the voter's ends in term 4. The candidate fails the
+freshness check. The voter remains free to consider another candidate.
+
+**3. Which local entry should the voter compare, and what if there is none?**
+
+Use the final stored entry, including an uncommitted entry or a leader no-op.
+Using only the commit index could hide a newer entry. A known empty log has
+term 0 and index 0. A read error leaves the log unknown, so the voter cannot
+safely assume it is empty.
+
+**Code walkthrough** — [The comparison](../../../src/distributedfs/consensus/freshness.py)
+uses Python's left-to-right tuple ordering. It only answers the freshness
+question. A vote still requires an eligible candidate, a valid election term
+and a compatible previous vote. The 14 local tests do not establish that a
+cluster can elect a leader.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -123,3 +162,4 @@ timer cancellation or agreement among multiple voters.
 | Task 1 · Voting and retries | Pending | | |
 | Task 2 · Persistence and recovery | Pending | | |
 | Task 3 · Higher terms and stepping down | Pending | | |
+| Task 4 · Candidate log freshness | Pending | | |
