@@ -1,6 +1,127 @@
 # Member 2 · Progress
 
-Branch `member2`. Phase 0 pending. No member implementation, integration result or push decision is recorded. Initial proposal — Specify durable term and vote fixtures, including a restart in the same term.
+Branch `member2`. Tasks 1–4 were pushed. Task 5 passed local checks.
+The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-20 · Task 5 · Receiving RequestVote (A03, D2)
+
+Task 4 commit `ba26247` was approved and pushed to `origin/member2`.
+The student requested the core code and deferred the viva. The agent created
+`src/distributedfs/consensus/voting.py` and `tests/consensus/test_voting.py`,
+and extended `src/distributedfs/consensus/terms.py` to persist a vote and keep
+the tracker's confirmed state synchronized. No shared contracts changed.
+
+The initial test run failed collection because the voting module did not exist.
+Final host commands used Python 3.12 with a fresh temporary directory per run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_voting.py` — 10 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 75 passed including the 10 above.
+- `python -m ruff check .` — passed.
+
+Concurrent candidates received one grant. A separate connection could read
+the grant before shutdown. The restarted voter denied a rival and confirmed
+the original request. Both profiles were tested. Tests supplied the log tail
+and simulated read failure, disk failure and a delayed decision. Docker was
+unavailable. No live HTTP, durable log or full election ran.
+
+Integration requires M3 to verify envelope sender against candidate before
+dispatch. M2 must wire the actual log reader and share one serialized worker
+with the SQLite connection and term tracker. The caller owns worker shutdown.
+Next increment is the candidate's election start and durable self-vote.
+
+## 2026-12-20 · Task 4 · Candidate log freshness (A03, D2)
+
+Task 3 commit `78ac683` was approved and pushed to `origin/member2`. The
+student requested Task 4 and deferred the viva. The agent wrote
+`src/distributedfs/consensus/freshness.py` and `tests/consensus/test_freshness.py`.
+The first test run failed collection because the module did not exist yet.
+
+The comparison uses the existing RequestVoteRequest and LogEntry contracts.
+It rejects inconsistent empty-log fields and entries from a future term.
+Thirteen cases use typed inputs. One test uses TermTracker with temporary SQLite
+to verify that a higher election term can accompany a stale log without
+recording a vote. No shared contracts, dependencies or peer code changed.
+
+Host Python 3.12 with a fresh temporary directory per run:
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_freshness.py` — 14 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 65 passed including the 14 above.
+- `python -m ruff check .` — passed.
+
+Docker was unavailable. Tests supply the local last entry directly. No live
+RPC or complete election ran. Next connect the check to the Member 2 vote
+handler alongside term and previous-vote checks. A failed log read must never
+be treated as an empty log.
+
+## 2026-12-20 · Task 3 · Term transitions (A03, D2)
+
+Task 2 commit `f6e9ff7` was approved and pushed to `origin/member2`.
+The student requested Task 3 and deferred the viva. The agent wrote
+`src/distributedfs/consensus/terms.py` and `tests/consensus/test_terms.py`.
+The first test run failed collection because the new module did not exist yet.
+
+All three roles adopt a higher term from any of the four peer message types.
+The tests check a jump from term 3 to 7, reopening the same file, delayed
+traffic, duplicate heartbeats and failure to save. Only the disk error was
+injected. No live peers or elections ran. Docker was unavailable.
+
+Host Python 3.12.14 with a fresh temporary directory for each command:
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_terms.py` — 16 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 51 passed including the 16 above.
+- `python -m ruff check .` — passed.
+
+No shared interface changed. Future handlers must validate peer identity and
+serialize tracker access on the SQLite worker. Discard stale replies and
+responses belonging to a superseded round. A persistence failure requires
+stopping voter service until recovery. Next task is candidate log freshness.
+
+## 2026-12-20 · Task 2 · Local SQLite persistence (D2, A03)
+
+Task 1 commit `371dfe0` was approved and pushed to `origin/member2`.
+
+The student requested the core code and deferred the viva. The agent implemented
+`src/distributedfs/consensus/persistence.py` and wrote
+`tests/consensus/test_persistence.py`. No student code or viva answers claimed.
+SQLite commits one term/vote pair before save returns. A write transaction
+protects the check against the previous pair. A missing record raises an error.
+
+The scaffold initially failed all 11 cases. Checking page count after starting
+a transaction misidentified fresh databases. Checking schema history fixed
+startup. Added missing-table and invalid-voter cases.
+
+Host Python 3.12.14 commands used a unique temporary directory per run, shown as
+`<temp>`. No peers or database doubles were needed.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_persistence.py` — 13 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 35 passed including the 13 above.
+- `python -m ruff check .` and `git diff --check` passed.
+
+The subprocess exited after saving without closing. Power loss, loss of the
+database file and live voting remain untested. Docker was unavailable. M3
+must preserve each voter's volume. Run synchronous database operations on
+one dedicated worker thread when wiring the async voter. No contract changes.
+Next implementation increment after review is higher-term handling.
+
+## 2026-12-18 · Loop 1 · Restart fixtures (D2, A03)
+
+The student approved the plan and authorized the first increment. The agent
+updated `PLAN.md` and wrote `tests/consensus/test_vote_restart.py`. The test
+fixture reopens a temporary SQLite file containing a term-1 vote for metadata-2.
+Separately, scripted replies exercise the expectation that metadata-1 refuses
+metadata-3 and accepts a retry by metadata-2 in that term.
+
+Local results on Python 3.12.14, using the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_vote_restart.py` — 6 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 22 passed, including 16 starter checks.
+- `python -m ruff check .` — passed.
+
+The first run could not access pytest's temporary directory. The rerun had
+temporary directory access and disabled the unwritable pytest cache. Docker
+was unavailable. No voter code, process crash or network exchange was tested.
+There are no shared contract changes. After student implementation, exercise the
+same requests against a restarted voter, then integrate with M3's runtime.
 
 ## Resume
 

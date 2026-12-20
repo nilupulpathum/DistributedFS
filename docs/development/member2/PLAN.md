@@ -1,8 +1,65 @@
 # Member 2 plan · Consensus and metadata
 
-Branch `member2`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
+Branch `member2`. The student approved the three-week plan and authorized loop 1.
+Keep each change inside the [Member 2 paths](../../OWNERSHIP.md).
 
-**Next increment** — Specify durable term and vote fixtures, including a restart in the same term.
+## Loop 1 · Term and vote restart fixtures
+
+- **Goal (D2, A03)** — After metadata-1 grants metadata-2 a vote in term 1 and
+  reopens, it must refuse metadata-3 in term 1. A retry from metadata-2 with the
+  same empty log can recover the original grant.
+- **Scope** — `tests/consensus/test_vote_restart.py` and `docs/development/member2/`.
+  Use a temporary SQLite file and scripted `RaftRPC.vote` replies. No live peers.
+- **Checks** — Reopen the committed seed with and without an interrupted update.
+  Verify the request order and detect double voting, a term change and blanket refusal.
+- **Limit** — These checks specify the scenario. The student will supply the real
+  voter in later loops. Repeat the scenario through that voter using its own database
+  before claiming restart safety.
+- **Intended commit** — `test(consensus): specify durable term and vote restart behaviour`
+
+## Task 2 · Local election state
+
+Implemented and tested locally on `member2`. The persistence layer stores the
+term and vote together, rejects unsafe replacements and recovers after process
+exit. See [test evidence and limits](PROGRESS.md). Understanding confirmed, viva deferred.
+
+Intended commit — `feat(consensus): persist voter term and vote in SQLite`
+
+## Task 3 · Observe Raft terms
+
+Local tests passed on `member2`. [TermTracker](../../../src/distributedfs/consensus/terms.py)
+checks validated requests and replies against the saved term. A newer term
+requires a durable update and follower status. Delayed messages cannot roll
+state back. [Tests](../../../tests/consensus/test_terms.py) use temporary SQLite
+files, typed messages and one simulated disk failure. Pushed as `78ac683`. Viva deferred.
+
+Intended commit — `feat(consensus): handle higher Raft terms and step down`
+
+## Task 4 · Candidate log freshness
+
+[Freshness check](../../../src/distributedfs/consensus/freshness.py) and
+[tests](../../../tests/consensus/test_freshness.py) passed locally. A newer
+last entry term wins even against a longer log. Equal terms require an equal
+or higher last index. Use the last stored entry, including any uncommitted
+suffix. Pushed as `ba26247`. Viva deferred.
+
+Intended commit — `feat(consensus): check candidate log freshness`
+
+## Task 5 · Receive RequestVote
+
+[VoteHandler](../../../src/distributedfs/consensus/voting.py) combines configured
+membership, term handling, previous votes and log freshness. The voter commits
+its decision before replying. [Tests](../../../tests/consensus/test_voting.py)
+exercise concurrent candidates, retries, restart and failures with real SQLite
+and an injected log reader. Locally tested. Understanding confirmed, viva deferred.
+
+Intended commit — `feat(consensus): persist and validate Raft votes`
+
+## Approved sequence
+
+Week 1 covers persistence, elections, log matching and initial application.
+Week 2 covers commitment, retries, reads, five voters and the first E1/E2 trials.
+Week 3 covers repeated measurements, fixes, the group PDF and viva rehearsal.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
@@ -21,6 +78,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Propose a personal plan on START. Wait for approval and NEXT. Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Divide each stage into single tested changes before starting it.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover starting an election and recording the candidate's self-vote.
 
-Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md). No approval or completed feature is implied by this seeded backlog.
+Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

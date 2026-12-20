@@ -5,3 +5,195 @@
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No completed answers or measurements yet.
+
+## Agent-prepared study notes
+
+Understanding confirmed for Tasks 1 through 5. The student deferred viva practice.
+Try answering each question aloud before reading the notes.
+The examples describe required behaviour. No live election has been demonstrated.
+
+### Task 1 · One vote per term
+
+**1. Why save a vote before replying?**
+
+A term is an election round. A voter can support at most one candidate in that
+term, even across restarts. Once a candidate receives a grant, it can count it
+immediately. If the voter crashes before saving the grant, the candidate still
+counts it but the voter may forget it.
+
+**2. How could two candidates each get a majority?**
+
+Draw three voters A, B and C. Assume B and C both stand for election in term 1
+and each votes for itself.
+
+| Event | Votes for B | Votes for C |
+|---|---|---|
+| Both candidates vote for themselves | B | C |
+| A grants B a vote | A, B | C |
+| A restarts, forgets its vote and incorrectly grants C a vote | A, B | A, C |
+
+Both groups have two voters. A belongs to both. Any two majorities overlap,
+so preventing each voter from backing two candidates protects election safety.
+A split vote can also leave a term with no winner.
+
+**3. What if the first reply gets lost?**
+
+With the term and logs unchanged, B can repeat its request. A can confirm the
+same decision. B counts A once, however many replies arrive. C is a different
+candidate and must be refused in that term.
+
+**Evidence to show** — [Restart fixtures](../../../tests/consensus/test_vote_restart.py)
+check a temporary SQLite record and separately check scripted responses to
+`RaftRPC.vote`. The scripted responses do not exercise a running voter.
+
+### Task 2 · Recovering election state
+
+**1. Why keep the term and candidate together?**
+
+The candidate belongs to a particular term. After a crash the voter must see a
+complete saved pair. For example, mixing term 8 with the vote from term 7 could
+make it refuse an eligible candidate in term 8. An atomic update keeps the two
+fields consistent.
+
+**2. Why is an unreadable database different from a new one?**
+
+A new voter starts at term 0 with no vote. An unreadable file might contain a
+vote that another node already counted. Starting over could allow a second
+grant. The voter must report the failure and avoid granting a vote.
+
+**3. Why use a file instead of an in-memory database?**
+
+An in-memory database disappears when its last connection closes. A committed
+record in a file can survive reopening on the same volume. Each voter needs
+its own file. Member 3's runtime must preserve the node identity and volume
+when restarting the service.
+
+**Evidence to show** — [Persistence tests](../../../tests/consensus/test_persistence.py)
+cover startup, reopening with and without a vote, replacing a saved pair,
+separate files, unsafe overwrites and invalid data. All 13 passed locally.
+One child process exited immediately after saving, without closing SQLite.
+The parent recovered the same term and vote. This covers a process exit after
+commit. It leaves power failure and a crash during commit untested.
+
+**Code walkthrough** — In [persistence.py](../../../src/distributedfs/consensus/persistence.py),
+`initialize()` creates the table and first row together. `load_state()` validates
+the saved fields. `save_state()` reserves the SQLite writer before reading the
+old pair. This prevents another writer from changing the vote between the
+check and the update. A repeated identical vote is safe. Clearing or replacing
+that vote in the same term raises an error. The transaction rolls back on error.
+
+**Follow-up practice** — Why reserve the writer before reading? What happens
+if the saved row is missing? Which crash scenario did the subprocess test cover?
+
+### Task 3 · Higher terms and stepping down
+
+**1. Why must a leader step down even when a follower rejects its request?**
+
+Suppose A leads in term 3. B rejects A's append request and reports term 7.
+The rejection says B did not accept that append. The term tells A that its
+leadership is outdated. A becomes a follower, discards its leader hint and
+saves term 7 with no vote. B's reply gives no evidence that B is the leader.
+When A restarts it remembers term 7 and starts as a follower.
+
+**2. When can the role change while the vote stays the same?**
+
+A candidate in term 3 can receive a valid term-3 heartbeat from the elected
+leader. It follows that leader and keeps its original vote. Erasing the vote
+would let it vote twice in one term. A delayed term-2 heartbeat changes nothing.
+An equal-term vote reply alone does not establish leadership.
+
+**3. What happens if the disk fills while saving a higher term?**
+
+The old leader relinquishes authority first. The write error reaches the
+caller. The tracker keeps its last confirmed state for inspection and blocks
+further messages. Continuing with the older term could cause unsafe decisions.
+The runtime must stop serving requests until the voter can recover safely.
+
+**Code walkthrough** — Open [observe](../../../src/distributedfs/consensus/terms.py)
+and trace a rejected append reply through the term comparison, SQLite save
+and role change. Compare it with an append request that identifies a leader.
+[The 16 local tests](../../../tests/consensus/test_terms.py) cover typed messages
+and real database reopening. They do not demonstrate a network election,
+timer cancellation or agreement among multiple voters.
+
+### Task 4 · Candidate log freshness
+
+**1. Can a shorter log be more up to date?**
+
+Yes. Compare the terms of the final entries first. Only when those terms
+match does the index decide. Suppose the voter ends at term 4, index 8.
+
+| Candidate last term | Last index | Passes freshness? | Reason |
+|---|---|---|---|
+| 3 | 20 | No | The longer log ends in an older term. |
+| 5 | 7 | Yes | The shorter log ends in a newer term. |
+| 4 | 7 | No | Same term, lower index. |
+| 4 | 8 | Yes | Equal is sufficient. |
+
+Choosing by length alone would favour the first candidate over the second.
+Raft uses this voting restriction together with majority overlap and log
+replication rules to protect committed entries.
+
+**2. Why can a voter advance to term 9 and still deny a candidate?**
+
+The election term describes the current round. The last log term describes
+when the final entry was created. In the [test](../../../tests/consensus/test_freshness.py),
+the voter advances from term 5 to 9 and clears its old vote. The candidate's
+log ends in term 3 while the voter's ends in term 4. The candidate fails the
+freshness check. The voter remains free to consider another candidate.
+
+**3. Which local entry should the voter compare, and what if there is none?**
+
+Use the final stored entry, including an uncommitted entry or a leader no-op.
+Using only the commit index could hide a newer entry. A known empty log has
+term 0 and index 0. A read error leaves the log unknown, so the voter cannot
+safely assume it is empty.
+
+**Code walkthrough** — [The comparison](../../../src/distributedfs/consensus/freshness.py)
+uses Python's left-to-right tuple ordering. It only answers the freshness
+question. A vote still requires an eligible candidate, a valid election term
+and a compatible previous vote. The 14 local tests do not establish that a
+cluster can elect a leader.
+
+### Task 5 · Receiving a vote request
+
+**1. How can two candidates race without both receiving a vote?**
+
+Suppose B and C both ask A for a vote in term 3. Both logs qualify. A's
+single SQLite worker runs one decision at a time. If B wins the race, A
+persists `(3, B)` before returning a grant. C then finds a vote for B and
+receives a refusal. An in-memory lock alone would forget the decision on restart.
+The configured voter list also matters. A fifth voter belongs to the demo
+cluster but cannot advance a three-voter development node's term.
+
+**2. Can a higher-term request be refused without wasting the vote?**
+
+Yes. A first adopts the higher term and clears the prior term's vote.
+If B's last log entry is too old, A replies with its current term and
+`granted=False`. A can still grant C a vote in that term if C qualifies.
+An unreadable local log is a different case. A cannot judge freshness and
+reports an operational error instead of assuming its log is empty.
+
+**3. What if the candidate times out while the voter is saving?**
+
+The caller can stop waiting while the worker continues. A saved vote still
+counts as the voter's one choice in that term. A retry by the original
+candidate can receive the same grant if it still qualifies. The candidate
+must count that voter only once. A failed write blocks further decisions
+until recovery because the voter cannot safely confirm what reached disk.
+
+**Walkthrough** — Follow [VoteHandler.vote](../../../src/distributedfs/consensus/voting.py)
+through [TermTracker.record_vote](../../../src/distributedfs/consensus/terms.py).
+Compare the [race and timeout tests](../../../tests/consensus/test_voting.py).
+The tests cover one receiving voter with real SQLite and an injected log tail.
+They do not demonstrate a majority election or network failover.
+
+## Student rehearsal record
+
+| Topic | My own explanation | Point to revisit | Feedback |
+|---|---|---|---|
+| Task 1 · Voting and retries | Pending | | |
+| Task 2 · Persistence and recovery | Pending | | |
+| Task 3 · Higher terms and stepping down | Pending | | |
+| Task 4 · Candidate log freshness | Pending | | |
+| Task 5 · Receiving RequestVote | Pending | | |
