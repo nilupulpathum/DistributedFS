@@ -8,8 +8,8 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 5. The student deferred viva practice.
-Try answering each question aloud before reading the notes.
+Understanding confirmed for Tasks 1 through 8. Viva review for Tasks 9 and 10
+remains deferred. Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
 ### Task 1 · One vote per term
@@ -188,6 +188,181 @@ Compare the [race and timeout tests](../../../tests/consensus/test_voting.py).
 The tests cover one receiving voter with real SQLite and an injected log tail.
 They do not demonstrate a majority election or network failover.
 
+### Task 6 · Starting an election
+
+**1. Why must the new term and self-vote be saved together?**
+
+Suppose A starts term 6 and counts itself. If A sends requests before saving
+its choice, a crash could let it forget that vote and support B in term 6.
+One SQLite transaction records both fields. After restart A is a follower
+with its term-6 vote still assigned to A. If the write fails, the method
+raises before returning a request and blocks further campaigning until recovery.
+
+**2. What changes between retrying a message and starting another election?**
+
+Retrying a message uses the original request and term. A new election advances
+the term and reads the log tail again. In the test, a candidate moves from term
+6 to 7 and ignores a delayed grant for term 6. A term-8 refusal makes it step
+down because the reply reveals a newer term.
+
+**3. Why does a self-vote leave the node in the candidate role?**
+
+One voter contributes one vote. A three-voter cluster needs two distinct
+votes, and a five-voter cluster needs three. A candidate still needs one or
+two other voters respectively. A repeated reply from the same voter cannot
+increase the count.
+
+**Walkthrough** — Trace [the local transition](../../../src/distributedfs/consensus/terms.py)
+from term 5 with a final entry at index 8 in term 4. The request advertises
+election term 6, last index 8 and last term 4. An empty log uses two zeros.
+A read error prevents a request. [The eight tests](../../../tests/consensus/test_election_start.py)
+cover local state and recovery. A live election still requires timers, peer
+requests and a majority decision.
+
+### Task 7 · Randomized election deadlines
+
+**1. Why draw a new timeout for each round?**
+
+If several followers start together, they may vote for themselves and split
+the vote. Independent draws give one voter a chance to start earlier in the
+next round. In development each draw is between 800 and 1,500 ms. Polling
+reads the same deadline until a reset. Drawing on each poll could keep
+postponing the election.
+
+**2. Why use a monotonic clock?**
+
+Election timeouts measure elapsed time. A wall-clock adjustment could make a
+healthy leader appear overdue. The timer converts milliseconds to nanoseconds
+and compares the monotonic reading with the deadline. The test checks one
+nanosecond before expiry and exactly at expiry.
+
+**3. Which messages should postpone a campaign?**
+
+Suppose the deadline is 800 ms. A valid leader heartbeat arrives at 799 ms
+and the next draw is 800 ms. The new deadline is 1,599 ms. Granting a vote
+also refreshes the deadline. Stale heartbeats and refusals by a follower
+cannot keep an election from starting. A leader ignores its timer and gets a
+fresh interval on stepping down.
+
+**Walkthrough** — Follow [the timer](../../../src/distributedfs/consensus/election_timer.py)
+into [poll_election](../../../src/distributedfs/consensus/terms.py). An expired
+follower or candidate starts one round and saves its self-vote. The next poll
+uses a new deadline. [The tests](../../../tests/consensus/test_election_timer.py)
+drive these checks directly. Live timing still depends on the runtime's polling interval.
+
+### Task 8 · Requesting votes from peers
+
+**1. Why contact two peers in development and four in the demonstration?**
+
+Each configured voter except the candidate gets one request. The candidate
+already saved its own vote. All requests in the round carry the same trace ID
+so the team can follow them across containers. The transport validates the
+reply sender. The requester associates each grant with the contacted voter ID.
+
+**2. What happens if one peer grants a vote and another never answers?**
+
+Requests run concurrently. The slow peer reaches its RPC deadline and
+contributes no vote. The fast grant remains available if the round is current.
+In a three-voter cluster that grant plus the self-vote would reach two votes.
+Five voters require three. Task 9 handles promotion.
+
+**3. Can two grants become unusable before the round finishes?**
+
+Yes. Suppose A campaigns in term 2. Two peers grant votes, then a third
+refuses in term 5. A must step down and persist term 5 with no vote. The
+term-2 grants are discarded. Even a heartbeat in term 2 can end A's candidacy.
+The next step must recheck the role and term because they can change again
+while the result waits for processing.
+
+**Walkthrough** — Follow [request_votes](../../../src/distributedfs/consensus/vote_requests.py)
+from the first campaign check to the final one. Compare the slow-peer,
+cancelled-round and disk-error [tests](../../../tests/consensus/test_vote_requests.py).
+Peer failure costs one possible grant. Failure to persist a higher term makes
+the local voter unavailable. The tests simulate network responses.
+
+### Task 9 · Majority counting and leader promotion
+
+**1. Why does a five-voter cluster still need three votes if two nodes are offline?**
+
+The majority comes from the configured membership at election start. Any
+two groups of three among five overlap. A voter in that overlap can support
+only one candidate per term. Shrinking the denominator to reachable peers
+could let two isolated groups both claim leadership.
+
+**2. How many votes does A have if B replies twice and A also appears in the replies?**
+
+A has two distinct votes, its durable self-vote and B's grant. That elects A
+in the three-voter profile. In the five-voter profile A still needs one more
+configured voter. A storage node or an unknown peer contributes zero.
+
+**3. Why check the role and term again after collecting a majority?**
+
+A might receive a valid heartbeat while the result waits for the SQLite
+worker. The heartbeat makes A a follower, even if its term stays the same.
+The worker checks the role, term and saved candidate before setting the
+leader identity. Restart also returns the voter to follower status while
+preserving the vote.
+
+**Walkthrough** — Compare the [majority cases](../../../tests/consensus/test_promotion.py)
+with the [three-voter test](../../../tests/consensus/test_vote_requests.py).
+The latter uses real vote handlers and independent SQLite files in one process.
+It checks local promotion. Live network timing and failover still need measurement.
+
+### Task 10 · Leader heartbeats and split-vote recovery
+
+**1. Why does a leader send an empty AppendEntries instead of another vote request?**
+
+An empty AppendEntries is a heartbeat. It says "I am still the leader of this
+term" without changing any log. A follower that accepts it resets its election
+deadline, so it does not start an election. A new RequestVote would begin a
+new term and could replace a healthy leader. It also does not prove that the
+sender leads: the receiver decides whether to grant a vote.
+
+**2. What is a split vote, and why wait for a new timeout before retrying?**
+
+Suppose three candidates start together and each votes for itself. Nobody has
+two votes, so that term elects no leader. Votes in a term cannot be changed,
+so retrying in the same term cannot help. Each candidate waits for its own
+randomized timeout. The first to expire starts the next term, where peers may
+have moved on. Fresh random deadlines make a repeated tie unlikely and avoid a
+tight retry loop that would burn terms and messages.
+
+**3. Why throw away acknowledgements if a heartbeat from another leader arrives mid-round?**
+
+The acknowledgements belong to a role and term that no longer exist. A
+same-term heartbeat from another leader makes the receiver a follower; a
+higher term does too. Counting the old replies afterwards could let a stale
+leader believe it still has a majority. A read served from that belief could
+return old data. The final check runs on the serialized SQLite worker, so a
+delayed reply cannot restore the old round.
+
+**Walkthrough** — In [heartbeats.py](../../../src/distributedfs/consensus/heartbeats.py),
+`send` first asks the worker to build a request. `_prepare` returns None unless
+the tracker is still leader of its term. It then sends one empty AppendEntries
+per peer in parallel with the RPC timeout. Every reply is observed on the
+worker, so a higher term is persisted and ends leadership immediately. Only a
+same-term `success=true` reply is acknowledged. The last worker check is
+`is_leader`, which re-reads the role, leader identity and term. In
+[terms.py](../../../src/distributedfs/consensus/terms.py), `retry_campaign`
+re-arms the election timer only if the failed request is still the current
+campaign.
+
+**Real-world example** — etcd, Consul and TiKV leaders send heartbeats to keep
+followers from campaigning. A split vote looks like two groups that each start
+an election at the same moment; randomized timeouts break the tie.
+
+**What the tests do and do not prove** — [Heartbeat tests](../../../tests/consensus/test_heartbeats.py)
+use real SQLite and scripted transport replies for refusals, timeouts, higher
+terms, rival heartbeats, cancellation and a write failure. [Split-vote tests](../../../tests/consensus/test_split_vote.py)
+use a controlled clock and scripted draws. They do not prove real HTTP timing,
+periodic scheduling, log repair or Docker behaviour. No live election ran.
+
+**Connection to other members** — M3 supplies `Transport.post`, envelopes and
+the trace ID, and its runtime will call `send` every `heartbeat_ms` and cancel
+it on shutdown. The same round can later serve M2's fresh read barrier. M1's
+clock is not involved: election deadlines use local monotonic time. M4 is not
+involved until a committed command is applied.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -197,3 +372,18 @@ They do not demonstrate a majority election or network failover.
 | Task 3 · Higher terms and stepping down | Pending | | |
 | Task 4 · Candidate log freshness | Pending | | |
 | Task 5 · Receiving RequestVote | Pending | | |
+| Task 6 · Starting an election | Pending | | |
+| Task 7 · Election deadlines | Pending | | |
+| Task 8 · Outgoing vote requests | Pending | | |
+| Task 9 · Majority and promotion | Pending | | |
+| Task 10 · Heartbeats and split-vote retry | Pending | | |
+
+## Task 10 viva practice (deferred)
+
+Answer each question aloud in your own words before reading the study notes above.
+
+1. Why does a leader send an empty AppendEntries instead of another vote request?
+2. What is a split vote, and why wait for a new randomized timeout before retrying?
+3. Why throw away acknowledgements if a heartbeat from another leader arrives mid-round?
+
+No student answers have been recorded. Practice stays deferred until the student asks for it.

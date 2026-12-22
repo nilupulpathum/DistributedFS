@@ -1,7 +1,131 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–4 were pushed. Task 5 passed local checks.
-The student confirmed understanding and requested the commit. Viva practice remains deferred.
+Branch `member2`. Tasks 1–9 are on `origin/member2`. Task 10 passed local checks
+and waits for review. Viva practice remains deferred.
+
+## 2026-12-22 · Task 10 · Leader heartbeats and split-vote recovery (A03, A26, D2)
+
+Task 9 commit `8c70ce9` was approved and already present on `origin/member2`
+when this loop resumed, so there was no pending push. The student requested
+NEXT. The agent created `src/distributedfs/consensus/heartbeats.py`,
+`tests/consensus/test_heartbeats.py` and `tests/consensus/test_split_vote.py`.
+It added `is_leader` and `retry_campaign` to `terms.py` and made a failed
+`run_election` re-arm only a still-current round.
+
+At first the heartbeat tests failed collection because the module was missing.
+Four later failures were a test-harness mistake: a Pydantic response assigned
+directly as an `AsyncMock` side effect was iterated as a tuple. A callable that
+returns the response fixed the harness. No production behaviour changed for it.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_heartbeats.py tests/consensus/test_split_vote.py tests/consensus/test_vote_requests.py tests/consensus/test_election_timer.py tests/consensus/test_promotion.py` — 44 passed, including 13 new cases.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 127 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+The heartbeat cases cover the exact empty AppendEntries sent to both peers,
+empty-log prefix zero, same-term refusals, unreachable peers, a higher-term
+reply, a same-term rival heartbeat, a follower that must not send, a rejected
+commit bound, cancellation and a simulated SQLite write failure. The split-vote
+cases use a controlled clock and scripted draws to show a retry only after a
+fresh deadline, no re-arm after a higher term, and no re-arm after a win.
+
+No live HTTP, periodic scheduling, log replication or Docker run occurred.
+`prev_index` is the leader's tail until per-peer replication state exists.
+Shared contracts are unchanged. The runtime must call `HeartbeatSender.send`
+every `heartbeat_ms` on the same worker, and reuse the round for read barriers.
+Next is AppendEntries processing and log replication.
+
+## 2026-12-22 · Task 9 · Majority and promotion (A03, D2)
+
+Task 8 commit `3c77db8` was approved and pushed to `origin/member2`.
+The student requested NEXT. The agent changed `terms.py` and `vote_requests.py`
+under `src/distributedfs/consensus/`, added `tests/consensus/test_promotion.py`
+and extended `tests/consensus/test_vote_requests.py`. Initially 12 new cases
+failed because the promotion methods were missing.
+
+Host commands used a fresh temporary directory for each test run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_promotion.py tests/consensus/test_vote_requests.py` — 25 passed, including 13 new cases.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 114 passed.
+- `python -m ruff check .` — passed.
+
+One local test connected the candidate to two real vote handlers through an
+in-process transport double. Three separate SQLite files shared one worker.
+One peer granted and one retained its prior self-vote. The candidate won 2–1.
+Other cases covered both membership sizes, duplicates, nonmembers, replay,
+step-down and restart. Docker was unavailable. Live HTTP still requires M3.
+
+The runtime should pass the request from poll_election to run_election.
+Task 10 covers heartbeats and split-vote recovery. Shared contracts are unchanged.
+
+## 2026-12-22 · Task 8 · Outgoing vote requests (A03, D2)
+
+Task 7 commit `7d9f10a` was approved and pushed to `origin/member2`.
+The student requested NEXT. The agent created `src/distributedfs/consensus/vote_requests.py`
+and `tests/consensus/test_vote_requests.py`, and added a campaign check to
+`src/distributedfs/consensus/terms.py`. Initial collection failed because
+the new module was missing.
+
+Host commands used fresh temporary directories.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_vote_requests.py` — 12 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 101 passed including the 12 above.
+- `python -m ruff check .` — passed.
+
+Both voter profiles exercised concurrent calls with one trace ID. The tests
+used scripted Transport.post replies, temporary SQLite and one simulated
+write failure. They checked peer timeout, cancellation, stale replies,
+superseded rounds and durable step-down. Docker and live HTTP remain pending.
+
+The runtime must supply M3's transport and trace ID, the same TermTracker
+and single worker as VoteHandler, and the request from poll_election.
+Shared interfaces remain at v1. Task 9 must recheck the round on the worker
+and include the durable self-vote once when deciding on promotion.
+
+## 2026-12-22 · Task 7 · Randomized election deadlines (A03, D2)
+
+Task 6 commit `09736e2` was approved and pushed to `origin/member2`. The
+student requested NEXT. The agent created `src/distributedfs/consensus/election_timer.py`
+and `tests/consensus/test_election_timer.py`, and updated
+`src/distributedfs/consensus/terms.py`. Initial collection failed because
+the timer module was missing.
+
+Host commands used a fresh temporary directory per test run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_election_timer.py` — 6 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 89 passed including the 6 above.
+- `python -m ruff check .` — passed.
+
+Scripted draws covered both timeout limits. A controlled clock verified the
+nanosecond boundary, candidate retry, heartbeat and grant resets, stale traffic
+and leader step-down. SQLite recorded the new self-vote. Docker was unavailable.
+Shared interfaces remain at v1. The future consensus run loop must supply an
+ElectionTimer and poll on the same worker as vote handling. The next task
+uses M3's transport to send the returned request to peers.
+
+## 2026-12-22 · Task 6 · Local election start (A03, D2)
+
+Task 5 commit `462b118` was approved and pushed to `origin/member2`.
+The student requested the core code and deferred the viva. The agent added
+`start_election` to `src/distributedfs/consensus/terms.py` and created
+`tests/consensus/test_election_start.py`. All eight tests initially failed
+because the method was missing.
+
+The caller supplies the local identity, fixed membership and log reader on
+the serialized SQLite worker. One write records the incremented term and
+self-vote before the candidate can send the request. Tests use temporary
+SQLite files, an injected log tail and simulated read and write failures.
+
+Host commands used a fresh temporary directory for each run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_election_start.py` — 8 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 83 passed including the 8 above.
+- `python -m ruff check .` — passed.
+
+Shared interfaces remain at v1. Docker was unavailable. Live requests and
+majority counting are pending. The next increment schedules election starts
+using randomized monotonic deadlines.
 
 ## 2026-12-20 · Task 5 · Receiving RequestVote (A03, D2)
 

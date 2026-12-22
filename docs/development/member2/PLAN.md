@@ -55,6 +55,58 @@ and an injected log reader. Locally tested. Understanding confirmed, viva deferr
 
 Intended commit — `feat(consensus): persist and validate Raft votes`
 
+## Task 6 · Election initiation and self-voting
+
+[TermTracker.start_election](../../../src/distributedfs/consensus/terms.py)
+prepares a vote request using the local log tail and persists the next term
+and self-vote together. [Local checks](../../../tests/consensus/test_election_start.py)
+cover restart, a second round, delayed replies and failures. Pushed as `09736e2`. Viva deferred.
+
+Intended commit — `feat(consensus): start elections with a durable self-vote`
+
+## Task 7 · Randomized election timeouts
+
+[ElectionTimer](../../../src/distributedfs/consensus/election_timer.py) draws
+a monotonic deadline. The serialized voter worker checks it in
+`TermTracker.poll_election()` before starting a round. [Tests](../../../tests/consensus/test_election_timer.py)
+use a controlled clock, scripted draws and temporary SQLite files. Local checks
+passed. Pushed as `7d9f10a`. Runtime scheduling is pending.
+
+Intended commit — `feat(consensus): randomize Raft election deadlines`
+
+## Task 8 · Send RequestVote to peers
+
+[VoteRequester](../../../src/distributedfs/consensus/vote_requests.py) sends
+the local candidate's request once per remote voter per call. It reports
+distinct grants for the active round. [Local tests](../../../tests/consensus/test_vote_requests.py)
+use real SQLite and scripted transport responses. Pushed as `3c77db8`. Live HTTP integration awaits M3.
+
+Intended commit — `feat(consensus): request votes from configured peers`
+
+## Task 9 · Majority counting and leader promotion
+
+[VoteRequester.run_election](../../../src/distributedfs/consensus/vote_requests.py)
+collects the grants for one round. [TermTracker.try_promote](../../../src/distributedfs/consensus/terms.py)
+checks the active campaign on the worker and counts the durable self-vote
+once. The fixed thresholds are two of three and three of five. Local tests
+passed. Runtime integration and viva review are pending.
+
+Intended commit — `feat(consensus): promote candidates with a verified majority`
+
+## Task 10 · Leader heartbeats and split-vote recovery
+
+[HeartbeatSender](../../../src/distributedfs/consensus/heartbeats.py) sends one
+empty AppendEntries round from the current leader to every configured peer. It
+returns only same-term successful acknowledgements and discards them if a
+heartbeat or higher term supersedes the round. [TermTracker.retry_campaign](../../../src/distributedfs/consensus/terms.py)
+arms one fresh randomized deadline after a failed election round, and
+[VoteRequester.run_election](../../../src/distributedfs/consensus/vote_requests.py)
+calls it only while that round is still current. [Heartbeat tests](../../../tests/consensus/test_heartbeats.py)
+use scripted transport replies and real SQLite; [split-vote tests](../../../tests/consensus/test_split_vote.py)
+use a controlled clock and scripted draws. Local checks passed. Viva deferred.
+
+Intended commit — `feat(consensus): send leader heartbeats and retry split votes`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -78,6 +130,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover starting an election and recording the candidate's self-vote.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries processing and log replication.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
