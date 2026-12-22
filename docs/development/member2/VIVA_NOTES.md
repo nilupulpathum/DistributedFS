@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 5. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 6. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -188,6 +188,37 @@ Compare the [race and timeout tests](../../../tests/consensus/test_voting.py).
 The tests cover one receiving voter with real SQLite and an injected log tail.
 They do not demonstrate a majority election or network failover.
 
+### Task 6 · Starting an election
+
+**1. Why must the new term and self-vote be saved together?**
+
+Suppose A starts term 6 and counts itself. If A sends requests before saving
+its choice, a crash could let it forget that vote and support B in term 6.
+One SQLite transaction records both fields. After restart A is a follower
+with its term-6 vote still assigned to A. If the write fails, the method
+raises before returning a request and blocks further campaigning until recovery.
+
+**2. What changes between retrying a message and starting another election?**
+
+Retrying a message uses the original request and term. A new election advances
+the term and reads the log tail again. In the test, a candidate moves from term
+6 to 7 and ignores a delayed grant for term 6. A term-8 refusal makes it step
+down because the reply reveals a newer term.
+
+**3. Why does a self-vote leave the node in the candidate role?**
+
+One voter contributes one vote. A three-voter cluster needs two distinct
+votes, and a five-voter cluster needs three. A candidate still needs one or
+two other voters respectively. A repeated reply from the same voter cannot
+increase the count.
+
+**Walkthrough** — Trace [the local transition](../../../src/distributedfs/consensus/terms.py)
+from term 5 with a final entry at index 8 in term 4. The request advertises
+election term 6, last index 8 and last term 4. An empty log uses two zeros.
+A read error prevents a request. [The eight tests](../../../tests/consensus/test_election_start.py)
+cover local state and recovery. A live election still requires timers, peer
+requests and a majority decision.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -197,3 +228,4 @@ They do not demonstrate a majority election or network failover.
 | Task 3 · Higher terms and stepping down | Pending | | |
 | Task 4 · Candidate log freshness | Pending | | |
 | Task 5 · Receiving RequestVote | Pending | | |
+| Task 6 · Starting an election | Pending | | |

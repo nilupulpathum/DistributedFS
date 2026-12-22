@@ -1,7 +1,30 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–4 were pushed. Task 5 passed local checks.
+Branch `member2`. Tasks 1–5 were pushed. Task 6 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-22 · Task 6 · Local election start (A03, D2)
+
+Task 5 commit `462b118` was approved and pushed to `origin/member2`.
+The student requested the core code and deferred the viva. The agent added
+`start_election` to `src/distributedfs/consensus/terms.py` and created
+`tests/consensus/test_election_start.py`. All eight tests initially failed
+because the method was missing.
+
+The caller supplies the local identity, fixed membership and log reader on
+the serialized SQLite worker. One write records the incremented term and
+self-vote before the candidate can send the request. Tests use temporary
+SQLite files, an injected log tail and simulated read and write failures.
+
+Host commands used a fresh temporary directory for each run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_election_start.py` — 8 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 83 passed including the 8 above.
+- `python -m ruff check .` — passed.
+
+Shared interfaces remain at v1. Docker was unavailable. Live requests and
+majority counting are pending. The next increment schedules election starts
+using randomized monotonic deadlines.
 
 ## 2026-12-20 · Task 5 · Receiving RequestVote (A03, D2)
 

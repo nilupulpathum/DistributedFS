@@ -1,11 +1,12 @@
 """Term checks for validated Raft traffic on the voter's serialized SQLite worker."""
 
+from collections.abc import Callable
 from typing import Literal
 
 from distributedfs.common.messages import (
-    AppendEntriesRequest, AppendEntriesResponse, RequestVoteRequest, RequestVoteResponse,
+    AppendEntriesRequest, AppendEntriesResponse, LogEntry, RequestVoteRequest, RequestVoteResponse,
 )
-from distributedfs.common.models import Voter
+from distributedfs.common.models import NodeConfig, Voter
 
 from .persistence import ElectionState, RaftPersistence
 
@@ -34,6 +35,41 @@ class TermTracker:
         self._store.save_state(state)
         self._state = state
         self._failed = False
+
+    def start_election(
+        self,
+        node: Voter,
+        config: NodeConfig,
+        last_entry: Callable[[], LogEntry | None],
+    ) -> RequestVoteRequest:
+        """Start one round on the SQLite worker using the local voter's identity.
+
+        Each call starts a new term. Reuse the returned request for retries
+        within the same round. The log reader must raise on read failure.
+        """
+        if self._failed:
+            raise RuntimeError("Voter unavailable after persistence failure")
+        if node not in config.metadata:
+            raise ValueError("Local node must be a configured voter")
+        if self.role == "leader":
+            raise RuntimeError("A leader cannot start an election")
+
+        tail = last_entry()
+        if tail is not None and tail.term > self.state.current_term:
+            raise ValueError("Local log term exceeds the persisted current term")
+        request = RequestVoteRequest(
+            term=self.state.current_term + 1,
+            candidate=node,
+            last_index=tail.index if tail is not None else 0,
+            last_term=tail.term if tail is not None else 0,
+        )
+
+        # Retire any previous campaign before attempting the single durable write.
+        self.role = "follower"
+        self.leader = None
+        self._persist(ElectionState(request.term, node))
+        self.role = "candidate"
+        return request
 
     def record_vote(self, candidate: Voter) -> bool:
         """Record an eligible candidate in the observed term before acknowledging."""

@@ -55,6 +55,15 @@ and an injected log reader. Locally tested. Understanding confirmed, viva deferr
 
 Intended commit — `feat(consensus): persist and validate Raft votes`
 
+## Task 6 · Election initiation and self-voting
+
+[TermTracker.start_election](../../../src/distributedfs/consensus/terms.py)
+prepares a vote request using the local log tail and persists the next term
+and self-vote together. [Local checks](../../../tests/consensus/test_election_start.py)
+cover restart, a second round, delayed replies and failures. Viva deferred.
+
+Intended commit — `feat(consensus): start elections with a durable self-vote`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -78,6 +87,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover starting an election and recording the candidate's self-vote.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover randomized election timeouts using a monotonic clock.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
