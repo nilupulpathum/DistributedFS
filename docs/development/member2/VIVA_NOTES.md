@@ -8,8 +8,8 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 8. Viva review for Tasks 9 and 10
-remains deferred. Try answering each question aloud before reading the notes.
+Understanding confirmed for Tasks 1 through 8. Viva review for Tasks 9, 10 and
+11a remains deferred. Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
 ### Task 1 · One vote per term
@@ -363,6 +363,59 @@ it on shutdown. The same round can later serve M2's fresh read barrier. M1's
 clock is not involved: election deadlines use local monotonic time. M4 is not
 involved until a committed command is applied.
 
+### Task 11a · Durable Raft log
+
+**1. Why must log indexes stay contiguous and terms never decrease?**
+
+Raft identifies an entry by its index and term. The AppendEntries check asks
+whether the entry at `prev_index` has `prev_term`. A gap would make "the entry
+at index 7" ambiguous and break the success rule `match_index = prev_index +
+entry count`. Terms also record history: a leader only appends entries of its
+own term, so a later index can never have an older term. If terms decreased, the
+election freshness rule and commitment rule could reason about the wrong entry.
+
+**2. Why may a follower truncate only an uncommitted suffix?**
+
+A committed entry has been stored by a majority and may already have been
+returned to a client. Deleting it could lose an acknowledged decision. Worse,
+another command could later take that index, so two different commands would
+claim the same log position. Uncommitted entries can conflict with a new
+leader's log and Raft repairs them. The commit index is the exact boundary:
+entries at or below it are immutable; entries above it may be replaced.
+
+**3. Why persist the commit index and never move it backwards?**
+
+Entries become durable before the cluster knows they are committed. The commit
+index says how far the state machine may apply. After a restart, replay must stop
+at the same point. A lost commit index could reapply entries or apply entries
+that were never committed. A decreasing value could let a later truncation delete
+committed entries. Keeping it in the same SQLite file gives one consistent
+recovery picture for the entries and the commit point.
+
+**Walkthrough** — In [log.py](../../../src/distributedfs/consensus/log.py),
+`initialize` creates the entry and metadata tables in one transaction.
+`append` reserves the writer, validates the whole batch against the tail, then
+inserts it, so a bad batch leaves nothing behind. `truncate_from` checks the
+commit index under the same writer lock before deleting. `commit` reads the
+current value and advances it only within the stored log. `_decode` turns a
+corrupt row into an explicit database error instead of an empty log.
+
+**Real-world example** — Suppose `POST /files` for `a.txt` was committed at index
+7 and the client saw `created`. If a restart truncated index 7, a different
+upload could take its place and the first client's result would disappear. Raft
+keeps index 7 and its command forever.
+
+**What the tests do and do not prove** — [Log tests](../../../tests/consensus/test_log.py)
+use real temporary SQLite files and cover gaps, duplicates, atomic rejection,
+term regression, committed truncation, commit bounds, restart, independent
+files and corrupt rows. They do not prove behaviour under concurrent processes,
+power loss or a live AppendEntries exchange.
+
+**Connection to other members** — M3 supplies the persistent data directory and
+the worker thread. Entries carry M4's `CreateFileCommand`. The metadata state
+machine will apply only entries at or below this commit index. M1's clock is not
+involved in log safety.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -377,13 +430,44 @@ involved until a committed command is applied.
 | Task 8 · Outgoing vote requests | Pending | | |
 | Task 9 · Majority and promotion | Pending | | |
 | Task 10 · Heartbeats and split-vote retry | Pending | | |
+| Task 11a · Durable Raft log | Pending | | |
 
-## Task 10 viva practice (deferred)
+## Viva practice queue (deferred)
 
 Answer each question aloud in your own words before reading the study notes above.
+
+**Task 10**
 
 1. Why does a leader send an empty AppendEntries instead of another vote request?
 2. What is a split vote, and why wait for a new randomized timeout before retrying?
 3. Why throw away acknowledgements if a heartbeat from another leader arrives mid-round?
 
+**Task 11a**
+
+1. Why must Raft log indexes stay contiguous and terms never decrease?
+2. Why may a follower truncate only the uncommitted suffix?
+3. Why is the commit index persisted and kept monotonic?
+
 No student answers have been recorded. Practice stays deferred until the student asks for it.
+
+## Task 11a reference answers (agent-prepared, not student answers)
+
+These are study references. They are not the student's own answers, and no
+understanding is claimed.
+
+1. **Contiguous indexes and non-decreasing terms.** Raft addresses entries by
+   index and checks a prefix with `(prev_index, prev_term)`. A gap makes an
+   entry's position ambiguous and breaks `match_index = prev_index + count`.
+   A leader only appends entries of its own term, so a later index cannot have
+   an older term. Elections and commitment compare last terms; a decreasing
+   term would break that reasoning.
+2. **Only the uncommitted suffix may be truncated.** A committed entry may
+   already be visible to a client. Deleting it loses an acknowledged decision
+   and lets a different command take the same index. Uncommitted entries may
+   conflict with a new leader and are repaired. The commit index is the exact
+   boundary, and a new leader is guaranteed to hold every committed entry.
+3. **Persist and monotonically advance the commit index.** Entries can be
+   durable before they are committed. The commit index bounds replay after a
+   restart, so losing it could reapply entries or apply uncommitted ones. A
+   decrease could allow committed entries to be truncated. Storing it with the
+   entries gives one consistent recovery point.

@@ -107,6 +107,16 @@ use a controlled clock and scripted draws. Local checks passed. Viva deferred.
 
 Intended commit — `feat(consensus): send leader heartbeats and retry split votes`
 
+## Task 11a · Durable Raft log
+
+[RaftLog](../../../src/distributedfs/consensus/log.py) stores contiguous entries
+in SQLite with non-decreasing terms and a monotonic commit index. It rejects
+gaps, duplicate indexes, term regressions and truncation at or below the commit
+index. [Tests](../../../tests/consensus/test_log.py) cover restart recovery,
+conflict repair, empty state and corrupt rows. Local checks passed. Viva deferred.
+
+Intended commit — `feat(consensus): persist Raft log entries and commit index`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -130,6 +140,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries processing and log replication.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries receiving with prefix matching and conflict repair.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

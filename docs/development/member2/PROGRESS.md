@@ -1,7 +1,33 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–9 are on `origin/member2`. Task 10 passed local checks
-and waits for review. Viva practice remains deferred.
+Branch `member2`, fast-forwarded to `origin/dev` at `1edc9ef`. Tasks 1–10 are on
+`origin/dev`; Task 11a passed local checks and waits for review. Viva practice
+remains deferred.
+
+## 2026-12-22 · Task 11a · Durable Raft log (A03, D2)
+
+The student pulled `origin/dev` into `member2` by fast-forward, then requested
+NEXT. The agent created `src/distributedfs/consensus/log.py` and
+`tests/consensus/test_log.py`. The first test run failed collection because the
+module did not exist. No shared contract changed.
+
+`RaftLog` keeps entries and commit progress in one SQLite file. Indexes are
+contiguous from one. Terms cannot decrease along the log. Appends are one
+transaction and validate the whole batch first. Truncation repairs only a
+suffix above the commit index. The commit index is monotonic and bounded by the
+last stored entry. Restart restores the same entries and commit progress.
+Corrupt command JSON and missing metadata raise instead of looking empty.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_log.py` — 15 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 142 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+No AppendEntries handler, metadata application, live HTTP or Docker run exists
+yet. The log is a local SQLite store on one worker; it has not been exercised
+across processes. Next is the AppendEntries receiver with prefix matching and
+conflict repair.
 
 ## 2026-12-22 · Task 10 · Leader heartbeats and split-vote recovery (A03, A26, D2)
 
