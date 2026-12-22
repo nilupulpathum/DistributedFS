@@ -4,4 +4,16 @@
 
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
-Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No completed answers or measurements yet.
+Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal.
+
+## Loop 1 · Storage validation fixtures (`tests/storage/test_storage.py`)
+
+- **Q1**: Why does `FileKey` identify stored objects by `(request_id, sha256, size)` rather than by `filename`?
+  - **Student answer**: Because two clients can upload different files with the same filename. Using `request_id`, `sha256`, and `size` uniquely identifies the upload and its content, preventing accidental overwriting.
+  - **Agent feedback**: Accurate. Also keeps `filename` (and potential path-traversal issues) out of the storage layer so staged/orphan uploads never collide with committed names.
+- **Q2**: In `test_put_wrong_digest_rejected` and `test_put_invalid_base64_rejected`, why assert `storage.count(tmp_path) == 0` in addition to `OperationError(code="invalid")`?
+  - **Student answer**: To make sure invalid files are rejected and not saved in storage. Returning an error alone is not enough; we must also ensure no invalid data is stored.
+  - **Agent feedback**: Accurate. Enforces fail-closed persistence so corrupt or unverified bytes never remain on disk or get counted.
+- **Q3**: Why is `test_put_repeated_identical_blob_is_idempotent` essential for retry safety in DistributedFS when a network timeout or lost `StorageAck` occurs?
+  - **Student answer**: Because a network failure may cause the same upload request to be sent again. Idempotency ensures that the file is not stored twice and the system returns success again.
+  - **Agent feedback**: Accurate. Re-issuing the matching `StorageAck` on retry lets the leader collect the 2-receipt threshold without creating duplicate objects (`count == 1`).
