@@ -1,8 +1,35 @@
 # Member 2 · Progress
 
-Branch `member2`, fast-forwarded to `origin/dev` at `1edc9ef`. Tasks 1–10 are on
-`origin/dev`; Task 11a passed local checks and waits for review. Viva practice
-remains deferred.
+Branch `member2` at `0a10bd5`. Tasks 1–11a are on `origin/member2`. Task 11b
+passed local checks and waits for review. Viva notes are written per task;
+practice waits until all tasks are done.
+
+## 2026-12-22 · Task 11b · AppendEntries receiver (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/append_entries.py` and
+`tests/consensus/test_append_entries.py`. The first test run failed collection
+because the module did not exist. Ruff then reported one unused test import,
+which was removed. No shared contract changed.
+
+`AppendEntriesHandler` runs on the same single worker and lock as the voter.
+It observes the request term first, so a higher term is durable even when the
+prefix does not match. A stale term or a mismatched `(prev_index, prev_term)`
+returns success=false with match_index=0 and edits nothing. Entries must
+continue the verified prefix and cannot exceed the leader's term. The handler
+truncates only a conflicting suffix, appends only indexes beyond the tail, and
+advances commit no further than `prev_index + len(entries)`. Duplicate delivery
+returns the same reply.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_append_entries.py` — 16 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 158 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no leader-side replication state, metadata application, live HTTP or
+Docker run yet. `match_index=0` on failure leaves backtracking to the next
+increment. Next is leader-side next/match indexes, retries and backtracking.
 
 ## 2026-12-22 · Task 11a · Durable Raft log (A03, D2)
 

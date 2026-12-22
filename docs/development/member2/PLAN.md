@@ -117,6 +117,17 @@ conflict repair, empty state and corrupt rows. Local checks passed. Viva deferre
 
 Intended commit — `feat(consensus): persist Raft log entries and commit index`
 
+## Task 11b · AppendEntries receiver
+
+[AppendEntriesHandler](../../../src/distributedfs/consensus/append_entries.py)
+checks the leader term and the `(prev_index, prev_term)` prefix before editing.
+It replaces only a conflicting uncommitted suffix, appends idempotently and
+commits no further than the verified prefix. [Tests](../../../tests/consensus/test_append_entries.py)
+use real SQLite and cover stale terms, higher terms, duplicate delivery, conflict
+repair, committed conflicts and malformed batches. Local checks passed.
+
+Intended commit — `feat(consensus): accept and repair AppendEntries on followers`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -140,6 +151,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries receiving with prefix matching and conflict repair.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover leader-side replication state, retries and backtracking.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

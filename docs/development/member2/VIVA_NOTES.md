@@ -8,8 +8,8 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 8. Viva review for Tasks 9, 10 and
-11a remains deferred. Try answering each question aloud before reading the notes.
+Understanding confirmed for Tasks 1 through 8. Viva review for later tasks
+remains deferred. Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
 ### Task 1 · One vote per term
@@ -416,6 +416,55 @@ the worker thread. Entries carry M4's `CreateFileCommand`. The metadata state
 machine will apply only entries at or below this commit index. M1's clock is not
 involved in log safety.
 
+### Task 11b · AppendEntries receiver
+
+**1. Why reply `success=false` with `match_index=0` instead of the follower's last index?**
+
+A failure means no prefix was verified for this request. Reporting an index
+could make the leader treat unverified entries as matching. The contract uses
+zero on failure, so the leader must backtrack conservatively. A stale-term
+refusal must also not leak a matching hint. Faster backtracking hints can be
+added later only by changing the contract.
+
+**2. Why refuse a conflict at or below the commit index instead of repairing it?**
+
+Committed entries are immutable and may already be applied or returned to a
+client. A correct leader always contains them, so a conflict there means
+corruption or a broken leader. Deleting it would lose an acknowledged decision
+and let another command take the index. The handler fails closed and reports an
+error rather than guessing.
+
+**3. Why is a duplicate AppendEntries safe?**
+
+The handler compares stored entries by index and term. Identical entries are
+skipped, `append` only inserts indexes beyond the tail, and commit only moves
+forward. The reply recomputes the same `match_index`. Raft explicitly allows
+duplicate and delayed messages, so every visible effect must be idempotent.
+
+**Walkthrough** — In [append_entries.py](../../../src/distributedfs/consensus/append_entries.py),
+`_decide` runs in a fixed order: observe the term, check the prefix, validate the
+batch, repair a conflict, append the missing tail, bound commit, reply. Observing
+first is important because a leader with an older term still deserves the newer
+term in the refusal. The prefix check uses `term_at(prev_index)`, with zero for
+the empty prefix. Commit uses `min(leader_commit, prev_index + entry count)` so a
+follower never applies entries this request did not verify.
+
+**Real-world example** — A leader crashes after replicating entry 7 to one
+follower. A new leader without entry 7 overwrites that uncommitted suffix. If
+entry 7 had been committed, the new leader could not lack it, so repair is safe
+only above the commit index.
+
+**What the tests do and do not prove** — [AppendEntries tests](../../../tests/consensus/test_append_entries.py)
+use real SQLite and cover the empty prefix, append, commit bounds, duplicates,
+stale and higher terms, candidate step-down, conflict repair, committed
+conflicts, malformed batches and unknown leaders. They do not prove a real
+leader-follower exchange, retries or recovery under power loss.
+
+**Connection to other members** — M3 routes
+`POST /internal/raft/append-entries` and checks the envelope sender. The leader
+side of this exchange is Member 2's next increment. The metadata state machine
+will apply the committed prefix. M4 supplies the commands.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -431,6 +480,7 @@ involved in log safety.
 | Task 9 · Majority and promotion | Pending | | |
 | Task 10 · Heartbeats and split-vote retry | Pending | | |
 | Task 11a · Durable Raft log | Pending | | |
+| Task 11b · AppendEntries receiver | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -447,6 +497,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why must Raft log indexes stay contiguous and terms never decrease?
 2. Why may a follower truncate only the uncommitted suffix?
 3. Why is the commit index persisted and kept monotonic?
+
+**Task 11b**
+
+1. Why reply `success=false` with `match_index=0` instead of the follower's last index?
+2. Why refuse a conflict at or below the commit index instead of repairing it?
+3. Why is a duplicate AppendEntries safe?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 
