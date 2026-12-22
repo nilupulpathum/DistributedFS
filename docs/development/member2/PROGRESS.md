@@ -1,8 +1,32 @@
 # Member 2 · Progress
 
-Branch `member2` at `602f57d`. Tasks 1–11b are on `origin/member2`. Task 12a
+Branch `member2` at `951c780`. Tasks 1–12a are on `origin/member2`. Task 12b
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-22 · Task 12b · Majority-based commitment (A03, A06, D2)
+
+The student requested NEXT. The agent extended
+`src/distributedfs/consensus/replication.py` and its tests. Seven tests failed
+first: no current-term no-op was appended and no commit advanced. After the
+change, all 15 in the file pass. No shared contract changed.
+
+`become_leader` now establishes a current-term no-op when the tail is older,
+before any new entry. After each round, `_advance_commit` sorts the peer match
+indexes plus the leader's own tail, takes the majority-th highest, and commits
+it only when it belongs to the current term. A majority-matched old-term entry
+is therefore not committed directly; committing a current-term entry commits
+its whole prefix. Followers receive the new commit index in the next request.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replication.py` — 15 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 173 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no metadata state machine, ordered application, read barrier, periodic
+run loop, live HTTP or Docker run yet. Next is applying one ordered committed
+entry, then the result ledger and restart replay.
 
 ## 2026-12-22 · Task 12a · Leader replication state (A03, A06, D2)
 

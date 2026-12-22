@@ -138,6 +138,17 @@ use scripted AppendEntries replies and real SQLite. Local checks passed.
 
 Intended commit — `feat(consensus): track per-peer replication and backtrack on refusal`
 
+## Task 12b · Majority-based commitment
+
+[LeaderReplicator](../../../src/distributedfs/consensus/replication.py) appends
+one current-term no-op on election and commits the highest entry matched by a
+majority, including the leader itself, only when that entry belongs to the
+current term. [Tests](../../../tests/consensus/test_replication.py) cover the
+current-term gate, self-counting, the three-voter threshold, higher terms and
+commit advertisement. Local checks passed.
+
+Intended commit — `feat(consensus): commit a current-term entry by majority match`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -161,6 +172,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover majority-based commitment and the current-term entry.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the metadata state machine: apply one ordered entry, then the ledger and restart replay.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

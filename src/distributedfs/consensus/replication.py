@@ -9,7 +9,7 @@ from typing import Literal, TypeVar
 from uuid import UUID
 
 from distributedfs.common.errors import ErrorResponse, OperationError
-from distributedfs.common.messages import AppendEntriesRequest, AppendEntriesResponse
+from distributedfs.common.messages import AppendEntriesRequest, AppendEntriesResponse, LogEntry
 from distributedfs.common.models import NodeConfig, Voter
 from distributedfs.common.protocols import Transport
 
@@ -68,6 +68,15 @@ class LeaderReplicator:
             and self._terms.state.current_term == term
         )
 
+    def _ensure_current_term_entry(self) -> None:
+        """Establish an entry from this term so earlier entries can commit."""
+        term = self._terms.state.current_term
+        tail = self._log.last_entry()
+        if tail is None or tail.term != term:
+            self._log.append(
+                (LogEntry(index=self._log.last_index() + 1, term=term, command=None),)
+            )
+
     def _prepare_round(self) -> int | None:
         """Start a leadership's replication state if it was not started explicitly."""
         if self._terms.role != "leader":
@@ -79,6 +88,7 @@ class LeaderReplicator:
             self._next = {peer: 1 for peer in self._peers}
             self._match = {peer: 0 for peer in self._peers}
             self._term = term
+            self._ensure_current_term_entry()
         return term
 
     def _start_leadership(self) -> bool:
@@ -89,6 +99,7 @@ class LeaderReplicator:
         self._next = {peer: last + 1 for peer in self._peers}
         self._match = {peer: 0 for peer in self._peers}
         self._term = term
+        self._ensure_current_term_entry()
         return True
 
     async def become_leader(self) -> bool:
@@ -161,6 +172,21 @@ class LeaderReplicator:
             if outcome != "retry":
                 return
 
+    def _advance_commit(self, term: int) -> bool:
+        """Commit the highest majority-matched entry only if it is from this term.
+
+        An entry from an earlier term may be on every voter and still not be
+        committed directly; committing a current-term entry commits the prefix.
+        """
+        if not self._is_current_leader(term):
+            return False
+        matches = sorted((*self._match.values(), self._log.last_index()), reverse=True)
+        majority = len(matches) // 2 + 1
+        target = matches[majority - 1]
+        if target > self._log.commit_index() and self._log.term_at(target) == term:
+            self._log.commit(target)
+        return True
+
     async def replicate(self, trace_id: UUID) -> bool:
         """Send one bounded round to every peer and report whether still leader."""
         term = await self._on_worker(self._prepare_round)
@@ -173,4 +199,4 @@ class LeaderReplicator:
         for result in results:
             if isinstance(result, BaseException):
                 raise result
-        return await self._on_worker(partial(self._is_current_leader, term))
+        return await self._on_worker(partial(self._advance_commit, term))

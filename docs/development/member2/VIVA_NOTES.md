@@ -513,6 +513,56 @@ periodic scheduling or commitment.
 loop. The receiving side is Task 11b's handler. Commitment and the metadata
 state machine build on these match indexes.
 
+### Task 12b · Majority-based commitment
+
+**1. Why can't a leader commit an old-term entry just because a majority has it?**
+
+Suppose entry 5 from term 2 is on three of five voters, but the new leader in
+term 4 does not have it. It can still win because its last term is higher, even
+with a shorter log. A majority storing an old entry therefore does not prove a
+future leader will have it. Raft's rule is that a leader commits only when an
+entry **from its own term** reaches a majority. That proves the majority also
+holds the whole prefix, and any future leader must contain the current-term
+entry, so the prefix is safe. Followers then learn the commit index from
+`leader_commit`.
+
+**2. Why append a no-op on election?**
+
+If the new leader's tail is from an older term, it cannot commit that tail
+directly (question 1). A no-op entry in the leader's own term gives it something
+that can reach a majority and commit the entire prefix, including all earlier
+entries. It also establishes the current-term entry that a safe read needs. If
+the tail already belongs to the current term, no no-op is needed.
+
+**3. Why count the leader itself and only distinct voters?**
+
+The leader's own log is durable locally, so it counts as one match at its last
+index. A majority is of the full configured membership, never of replies.
+Counting duplicates or only reachable peers could let a minority claim a
+quorum. With three voters, self plus one peer is two; with five, self plus two
+is three.
+
+**Walkthrough** — `_ensure_current_term_entry` appends a no-op only when the tail
+term differs. `_advance_commit` collects the two peer matches and the leader's
+tail, sorts them high to low, takes the majority-th value, and commits only if
+that entry's term is the current term. `RaftLog.commit` then refuses to move
+backwards. The next AppendEntries advertises the new `leader_commit`.
+
+**Real-world example** — Raft's Figure 8: an entry from term 2 reaches a
+majority, a term-3 leader without it wins anyway, and overwrites it. Committing
+it early would have lost an acknowledged command. The current-term gate prevents
+that mistake.
+
+**What the tests do and do not prove** — [Replication tests](../../../tests/consensus/test_replication.py)
+use real SQLite and scripted replies. They prove the current-term gate, self
+counting, a three-voter majority, commit advertisement, term reset and
+backtracking. They do not prove a live five-voter election, application of
+committed entries or power-loss recovery.
+
+**Connection to other members** — M3 runs the loop and carries the requests.
+The metadata state machine applies committed entries next. M4's commands are the
+payload, and the read barrier will reuse the commit index.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -530,6 +580,7 @@ state machine build on these match indexes.
 | Task 11a · Durable Raft log | Pending | | |
 | Task 11b · AppendEntries receiver | Pending | | |
 | Task 12a · Leader replication state | Pending | | |
+| Task 12b · Majority commitment | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -558,6 +609,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why start `next_index` at last+1 and `match_index` at 0?
 2. Why backtrack one entry at a time instead of trusting a follower's last index?
 3. Why clamp a success reply to the request's range?
+
+**Task 12b**
+
+1. Why can't a leader commit an old-term entry just because a majority has it?
+2. Why append a no-op on election?
+3. Why count the leader itself and only distinct voters?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

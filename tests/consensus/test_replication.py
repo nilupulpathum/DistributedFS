@@ -1,4 +1,4 @@
-"""Leader-side replication state with scripted AppendEntries replies."""
+"""Leader-side replication state and majority commitment with scripted replies."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -27,6 +27,7 @@ NODE = "metadata-1"
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = NodeConfig.model_validate_json((ROOT / "config/development.json").read_bytes())
 Leader = tuple[ThreadPoolExecutor, RaftPersistence, RaftLog, TermTracker, AsyncMock]
+NOOP = LogEntry(index=4, term=3, command=None)
 
 
 def entry(index: int, term: int) -> LogEntry:
@@ -79,32 +80,41 @@ async def make_replicator(leader: Leader) -> LeaderReplicator:
 
 async def test_first_round_starts_after_the_local_tail(leader: Leader) -> None:
     worker, _, log, terms, transport = leader
-    transport.post.side_effect = lambda *args: ok(3, 3)
+    transport.post.side_effect = lambda *args: ok(3, 4)
     replicator = await make_replicator(leader)
     assert await replicator.replicate(TRACE)
     sent = [call.args[2] for call in transport.post.await_args_list]
     assert len(sent) == 2
     assert all(
         request == AppendEntriesRequest(
-            term=3, leader=NODE, prev_index=3, prev_term=1, entries=(), leader_commit=0
+            term=3, leader=NODE, prev_index=3, prev_term=1, entries=(NOOP,), leader_commit=0
         )
         for request in sent
     )
 
 
+async def test_current_term_entry_is_appended_once(leader: Leader) -> None:
+    worker, _, log, terms, transport = leader
+    replicator = await make_replicator(leader)
+    assert await replicator.become_leader()
+    assert await on_worker(worker, log.last_entry) == NOOP
+    assert await on_worker(worker, log.last_index) == 4
+
+
 async def test_new_entries_are_sent_from_next_index(leader: Leader) -> None:
     worker, _, log, terms, transport = leader
-    transport.post.side_effect = lambda *args: ok(3, 4)
+    transport.post.side_effect = lambda *args: ok(3, 5)
     replicator = await make_replicator(leader)
-    await on_worker(worker, log.append, (entry(4, 3),))
+    await on_worker(worker, log.append, (entry(5, 3),))
     assert await replicator.replicate(TRACE)
     sent = [call.args[2] for call in transport.post.await_args_list]
-    assert all(request.prev_index == 3 and request.entries == (entry(4, 3),) for request in sent)
+    assert all(request.prev_index == 3 and request.entries == (NOOP, entry(5, 3)) for request in sent)
 
-    await on_worker(worker, log.append, (entry(5, 3),))
+    transport.post.side_effect = lambda *args: ok(3, 6)
+    await on_worker(worker, log.append, (entry(6, 3),))
     await replicator.replicate(TRACE)
     later = [call.args[2] for call in transport.post.await_args_list[2:]]
-    assert all(request.prev_index == 4 and request.entries == (entry(5, 3),) for request in later)
+    assert all(request.prev_index == 5 and request.entries == (entry(6, 3),) for request in later)
 
 
 async def test_success_never_moves_below_the_verified_prefix(leader: Leader) -> None:
@@ -116,12 +126,12 @@ async def test_success_never_moves_below_the_verified_prefix(leader: Leader) -> 
     await replicator.replicate(TRACE)
     sent = [call.args[2] for call in transport.post.await_args_list]
     # A success verifies prev_index=3 even if the reply reports match_index=2.
-    assert all(request.prev_index == 3 and request.entries == () for request in sent)
+    assert all(request.prev_index == 3 for request in sent)
 
 
 async def test_failed_prefix_backtracks_until_match(leader: Leader) -> None:
     worker, _, log, terms, transport = leader
-    replies = {"metadata-2": [refused(3), refused(3), ok(3, 1)], "metadata-3": [ok(3, 3)]}
+    replies = {"metadata-2": [refused(3), refused(3), ok(3, 1)], "metadata-3": [ok(3, 4)]}
     sent: list[tuple[str, AppendEntriesRequest]] = []
 
     async def reply(
@@ -181,7 +191,7 @@ async def test_unreachable_peer_keeps_state(leader: Leader) -> None:
         seen.append((peer, body.prev_index))
         if peer == "metadata-3":
             raise OperationError(ErrorResponse(code="timeout", detail="offline"))
-        return ok(3, 3)
+        return ok(3, 4)
 
     transport.post.side_effect = reply
     replicator = await make_replicator(leader)
@@ -192,18 +202,21 @@ async def test_unreachable_peer_keeps_state(leader: Leader) -> None:
 
 async def test_new_term_resets_match_and_next(leader: Leader) -> None:
     worker, _, log, terms, transport = leader
-    transport.post.side_effect = lambda *args: ok(3, 3)
+    transport.post.side_effect = lambda *args: ok(3, 4)
     replicator = await make_replicator(leader)
     await replicator.replicate(TRACE)
 
     rival = RequestVoteRequest(term=4, candidate="metadata-2", last_index=0, last_term=0)
     await on_worker(worker, terms.observe, rival)
-    request = await on_worker(worker, terms.start_election, NODE, CONFIG, lambda: entry(3, 1))
+    request = await on_worker(worker, terms.start_election, NODE, CONFIG, lambda: NOOP)
     await on_worker(worker, terms.try_promote, request, ("metadata-2",))
     assert await replicator.become_leader()
 
     transport.post.reset_mock()
-    replies = {peer: [refused(request.term), ok(request.term, 1)] for peer in ("metadata-2", "metadata-3")}
+    replies = {
+        peer: [refused(request.term), ok(request.term, 3)]
+        for peer in ("metadata-2", "metadata-3")
+    }
 
     async def reply(
         peer: str, path: str, body: AppendEntriesRequest, *args: object
@@ -214,7 +227,7 @@ async def test_new_term_resets_match_and_next(leader: Leader) -> None:
     await replicator.replicate(TRACE)
     sent = [call.args[2] for call in transport.post.await_args_list]
     # A reset match index allows the first refusal to backtrack.
-    assert sorted(request.prev_index for request in sent) == [2, 2, 3, 3]
+    assert sorted(request.prev_index for request in sent) == [3, 3, 4, 4]
 
 
 async def test_follower_sends_nothing(leader: Leader) -> None:
@@ -236,3 +249,45 @@ async def test_round_without_explicit_start_replicates_from_the_beginning(
     await replicator.replicate(TRACE)
     sent = [call.args[2] for call in transport.post.await_args_list]
     assert all(request.prev_index == 0 and len(request.entries) == 4 for request in sent)
+
+
+async def test_majority_match_commits_and_is_advertised(leader: Leader) -> None:
+    worker, _, log, terms, transport = leader
+    transport.post.side_effect = lambda *args: ok(3, 4)
+    replicator = await make_replicator(leader)
+    assert await replicator.replicate(TRACE)
+    assert await on_worker(worker, log.commit_index) == 4
+
+    transport.post.reset_mock()
+    await replicator.replicate(TRACE)
+    sent = [call.args[2] for call in transport.post.await_args_list]
+    assert all(request.leader_commit == 4 for request in sent)
+
+
+async def test_previous_term_majority_is_not_committed(leader: Leader) -> None:
+    worker, _, log, terms, transport = leader
+    transport.post.side_effect = lambda *args: ok(3, 3)
+    replicator = await make_replicator(leader)
+    await replicator.replicate(TRACE)
+    # Every voter has index 3, but it belongs to term 1, not the leader's term.
+    assert await on_worker(worker, log.commit_index) == 0
+
+    transport.post.side_effect = lambda *args: ok(3, 4)
+    await replicator.replicate(TRACE)
+    assert await on_worker(worker, log.commit_index) == 4
+
+
+async def test_one_peer_plus_self_is_a_majority(leader: Leader) -> None:
+    worker, _, log, terms, transport = leader
+
+    async def reply(
+        peer: str, path: str, body: AppendEntriesRequest, *args: object
+    ) -> AppendEntriesResponse:
+        if peer == "metadata-3":
+            raise OperationError(ErrorResponse(code="timeout", detail="offline"))
+        return ok(3, 4)
+
+    transport.post.side_effect = reply
+    replicator = await make_replicator(leader)
+    await replicator.replicate(TRACE)
+    assert await on_worker(worker, log.commit_index) == 4
