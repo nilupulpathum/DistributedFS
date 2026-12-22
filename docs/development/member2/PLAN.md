@@ -128,6 +128,16 @@ repair, committed conflicts and malformed batches. Local checks passed.
 
 Intended commit — `feat(consensus): accept and repair AppendEntries on followers`
 
+## Task 12a · Leader replication state
+
+[LeaderReplicator](../../../src/distributedfs/consensus/replication.py) keeps
+next and match indexes per peer for one leadership. `become_leader` starts after
+the local tail; a refused prefix backs up one entry per round, bounded by the
+known match. Replies are checked against their round term. [Tests](../../../tests/consensus/test_replication.py)
+use scripted AppendEntries replies and real SQLite. Local checks passed.
+
+Intended commit — `feat(consensus): track per-peer replication and backtrack on refusal`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -151,6 +161,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover leader-side replication state, retries and backtracking.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover majority-based commitment and the current-term entry.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

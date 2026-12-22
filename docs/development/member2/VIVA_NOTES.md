@@ -465,6 +465,54 @@ leader-follower exchange, retries or recovery under power loss.
 side of this exchange is Member 2's next increment. The metadata state machine
 will apply the committed prefix. M4 supplies the commands.
 
+### Task 12a · Leader replication state
+
+**1. Why start `next_index` at last+1 and `match_index` at 0?**
+
+The leader hopes a peer is up to date, so the first probe is a heartbeat at the
+leader's tail. `match_index=0` says nothing is known to be replicated yet.
+Starting at 1 would resend the whole log. `become_leader` must run before the
+leader appends new entries; otherwise it could assume those entries already
+reached peers. If it was not called, the fallback starts at 1, which is slower
+but safe.
+
+**2. Why backtrack one entry at a time instead of trusting a follower's last index?**
+
+The AppendEntries contract returns `match_index=0` on failure. A follower's last
+index may include a conflicting uncommitted suffix, so it is not a safe match
+hint. Decrementing re-tests the prefix until the follower accepts. It is slower
+but safe and bounded by the log length. A faster hint would need a contract
+change.
+
+**3. Why clamp a success reply to the request's range?**
+
+A success proves the prefix through `prev_index` matched. A delayed or
+malformed reply could claim more than this request covered. Accepting that
+would mark unreplicated entries as matching, and a later commit or read could
+be unsafe. The lower clamp keeps knowledge already proven by this request, and
+the upper clamp is `prev_index + entry count`.
+
+**Walkthrough** — In [replication.py](../../../src/distributedfs/consensus/replication.py),
+`become_leader` seeds the maps on the worker. `replicate` locks in the round
+term, runs one coroutine per peer, and reports whether leadership survived.
+`_build` derives `prev_index`, `prev_term`, entries and `leader_commit` from the
+per-peer next index. `_apply` observes the reply first, then either advances or
+backs up. A refusal retries in the same round until the known match boundary.
+
+**Real-world example** — A follower that missed 100 entries is repaired by
+probing backwards until the logs agree, then copying forward. etcd and Consul
+do the same with additional index hints.
+
+**What the tests do and do not prove** — [Replication tests](../../../tests/consensus/test_replication.py)
+use real SQLite and scripted replies for tail start, new entries, backtracking,
+the match boundary, higher terms, stale replies, unreachable peers, term reset
+and the conservative fallback. They do not prove a live leader-follower exchange,
+periodic scheduling or commitment.
+
+**Connection to other members** — M3 supplies the transport and the runtime
+loop. The receiving side is Task 11b's handler. Commitment and the metadata
+state machine build on these match indexes.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -481,6 +529,7 @@ will apply the committed prefix. M4 supplies the commands.
 | Task 10 · Heartbeats and split-vote retry | Pending | | |
 | Task 11a · Durable Raft log | Pending | | |
 | Task 11b · AppendEntries receiver | Pending | | |
+| Task 12a · Leader replication state | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -503,6 +552,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why reply `success=false` with `match_index=0` instead of the follower's last index?
 2. Why refuse a conflict at or below the commit index instead of repairing it?
 3. Why is a duplicate AppendEntries safe?
+
+**Task 12a**
+
+1. Why start `next_index` at last+1 and `match_index` at 0?
+2. Why backtrack one entry at a time instead of trusting a follower's last index?
+3. Why clamp a success reply to the request's range?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

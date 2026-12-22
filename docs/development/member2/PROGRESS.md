@@ -1,8 +1,34 @@
 # Member 2 · Progress
 
-Branch `member2` at `0a10bd5`. Tasks 1–11a are on `origin/member2`. Task 11b
+Branch `member2` at `602f57d`. Tasks 1–11b are on `origin/member2`. Task 12a
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-22 · Task 12a · Leader replication state (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/replication.py` and
+`tests/consensus/test_replication.py`. The first test run failed collection
+because the module did not exist. Two later failures exposed a real ordering
+issue: lazy initialization after a local append assumed the new entry was
+already replicated. `become_leader` now initializes before new entries, with a
+conservative from-the-beginning fallback if it was not called. One test also
+used an impossible success reply below its prefix; the clamp is now checked.
+
+`LeaderReplicator` keeps one next and match index per peer for the current
+term. Each round sends at most one AppendEntries per peer, then retries a peer
+after a refusal by backing up one index, never below a known match. Success
+advances match and next, clamped to what the request could have covered. A
+higher term or a rival heartbeat ends the round.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replication.py` — 11 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 169 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no commitment logic, no current-term no-op, no periodic run loop, no
+live HTTP and no Docker run yet. Next is majority-based commitment.
 
 ## 2026-12-22 · Task 11b · AppendEntries receiver (A03, A06, D2)
 
