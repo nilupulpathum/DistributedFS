@@ -20,6 +20,7 @@ from distributedfs.common.protocols import Transport
 from distributedfs.consensus.persistence import ElectionState, RaftPersistence
 from distributedfs.consensus.terms import TermTracker
 from distributedfs.consensus.vote_requests import VoteRequester
+from distributedfs.consensus.voting import VoteHandler
 
 pytestmark = pytest.mark.asyncio
 TRACE = UUID(int=42)
@@ -181,3 +182,79 @@ async def test_cancelling_round_releases_both_pending_calls(campaign: Campaign) 
         with pytest.raises(asyncio.CancelledError):
             await task
     assert stopped == {"metadata-2", "metadata-3"}
+
+
+@pytest.mark.parametrize(
+    ("replies", "won"),
+    [
+        ([YES, NO], True),
+        ([NO, NO], False),
+        ([YES, RequestVoteResponse(term=5, granted=False)], False),
+    ],
+    ids=["exact-majority", "split-vote", "higher-term"],
+)
+async def test_election_result(
+    campaign: Campaign, replies: list[RequestVoteResponse], won: bool
+) -> None:
+    worker, _, terms, request, transport = campaign
+    transport.post.side_effect = replies
+    requester = VoteRequester(NODE, CONFIG, terms, worker, transport)
+    assert await requester.run_election(request, TRACE) is won
+    assert (terms.role == "leader") is won
+    assert terms.leader == (NODE if won else None)
+
+
+async def test_step_down_between_collection_and_promotion(
+    campaign: Campaign, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worker, _, terms, request, transport = campaign
+    requester = VoteRequester(NODE, CONFIG, terms, worker, transport)
+    heartbeat = AppendEntriesRequest(
+        term=2, leader="metadata-3", prev_index=0, prev_term=0, entries=(), leader_commit=0
+    )
+
+    async def delayed_result(*args: object) -> frozenset[str]:
+        await asyncio.get_running_loop().run_in_executor(worker, terms.observe, heartbeat)
+        return frozenset({"metadata-2"})
+
+    monkeypatch.setattr(requester, "request_votes", delayed_result)
+    assert not await requester.run_election(request, TRACE)
+    assert terms.role == "follower"
+    assert terms.leader == "metadata-3"
+
+
+async def test_three_voters_use_durable_decisions_for_promotion(
+    campaign: Campaign, tmp_path: Path
+) -> None:
+    worker, _, terms, request, transport = campaign
+    loop = asyncio.get_running_loop()
+    stores: dict[str, RaftPersistence] = {}
+    peers: dict[str, VoteHandler] = {}
+    try:
+        for node in CONFIG.metadata[1:]:
+            db = await loop.run_in_executor(worker, RaftPersistence, tmp_path / f"{node}.sqlite")
+            stores[node] = db
+            await loop.run_in_executor(worker, db.initialize)
+            if node == "metadata-3":
+                # This peer already backed itself in the same term.
+                await loop.run_in_executor(worker, db.save_state, ElectionState(request.term, node))
+            tracker = await loop.run_in_executor(worker, TermTracker, db)
+            peers[node] = VoteHandler(CONFIG, tracker, lambda: None, worker)
+
+        async def deliver(
+            peer: str, path: str, body: RequestVoteRequest, *args: object
+        ) -> RequestVoteResponse:
+            assert path == "/internal/raft/request-vote"
+            return await peers[peer].vote(body)
+
+        transport.post.side_effect = deliver
+        requester = VoteRequester(NODE, CONFIG, terms, worker, transport)
+        assert await requester.run_election(request, TRACE)
+        assert terms.role == "leader"
+        assert terms.leader == NODE
+        for peer, expected in (("metadata-2", NODE), ("metadata-3", "metadata-3")):
+            saved = await loop.run_in_executor(worker, stores[peer].load_state)
+            assert saved == ElectionState(request.term, expected)
+    finally:
+        for db in stores.values():
+            await loop.run_in_executor(worker, db.close)

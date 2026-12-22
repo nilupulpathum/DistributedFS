@@ -1,6 +1,6 @@
 """Term checks for validated Raft traffic on the voter's serialized SQLite worker."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Literal
 
 from distributedfs.common.messages import (
@@ -22,6 +22,7 @@ class TermTracker:
         self._store = store
         self._timer = timer
         self._state = store.load_state()
+        self._campaign_voters: frozenset[Voter] = frozenset()
         self.role: Role = "follower"
         self.leader: Voter | None = None
         self._failed = False
@@ -86,6 +87,7 @@ class TermTracker:
         self.role = "follower"
         self.leader = None
         self._persist(ElectionState(request.term, node))
+        self._campaign_voters = frozenset(config.metadata)
         self.role = "candidate"
         self._reset_timer()
         return request
@@ -99,6 +101,21 @@ class TermTracker:
             and self.state.current_term == request.term
             and self.state.voted_for == request.candidate
         )
+
+    def try_promote(self, request: RequestVoteRequest, grants: Iterable[Voter]) -> bool:
+        """Consume this round's peer grants and change role on the serialized worker."""
+        if not self.is_campaigning(request) or request.candidate not in self._campaign_voters:
+            return False
+
+        # The confirmed self-vote counts once. Unreachable voters stay in the denominator.
+        votes = self._campaign_voters.intersection(grants) | {request.candidate}
+        majority = len(self._campaign_voters) // 2 + 1
+        if len(votes) < majority:
+            return False
+
+        self.role = "leader"
+        self.leader = request.candidate
+        return True
 
     def record_vote(self, candidate: Voter) -> bool:
         """Record an eligible candidate in the observed term before acknowledging."""

@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
@@ -46,6 +47,17 @@ class VoteRequester:
             return peer, None
         return peer, reply
 
+    async def _on_worker(self, operation: Callable[[], bool]) -> bool:
+        try:
+            async with asyncio.timeout(self._timeout):
+                return await asyncio.get_running_loop().run_in_executor(self._worker, operation)
+        except TimeoutError as exc:
+            raise OperationError(ErrorResponse(code="timeout", detail="Voter busy")) from exc
+        except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:
+            raise OperationError(
+                ErrorResponse(code="unavailable", detail="Voter state unavailable")
+            ) from exc
+
     async def _active(
         self, request: RequestVoteRequest, reply: RequestVoteResponse | None = None
     ) -> bool:
@@ -54,15 +66,13 @@ class VoteRequester:
                 self._terms.observe(reply)
             return self._terms.is_campaigning(request)
 
-        try:
-            async with asyncio.timeout(self._timeout):
-                return await asyncio.get_running_loop().run_in_executor(self._worker, check)
-        except TimeoutError as exc:
-            raise OperationError(ErrorResponse(code="timeout", detail="Voter busy")) from exc
-        except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:
-            raise OperationError(
-                ErrorResponse(code="unavailable", detail="Voter state unavailable")
-            ) from exc
+        return await self._on_worker(check)
+
+    async def run_election(self, request: RequestVoteRequest, trace_id: UUID) -> bool:
+        """Collect one started round and report whether it promoted this candidate."""
+        grants = await self.request_votes(request, trace_id)
+        # A higher term or a heartbeat may have arrived since collection finished.
+        return await self._on_worker(lambda: self._terms.try_promote(request, grants))
 
     async def request_votes(
         self, request: RequestVoteRequest, trace_id: UUID

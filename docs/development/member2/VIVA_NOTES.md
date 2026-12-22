@@ -264,7 +264,7 @@ reply sender. The requester associates each grant with the contacted voter ID.
 Requests run concurrently. The slow peer reaches its RPC deadline and
 contributes no vote. The fast grant remains available if the round is current.
 In a three-voter cluster that grant plus the self-vote would reach two votes.
-Five voters require three. Task 9 will decide whether to promote the candidate.
+Five voters require three. Task 9 handles promotion.
 
 **3. Can two grants become unusable before the round finishes?**
 
@@ -280,6 +280,34 @@ cancelled-round and disk-error [tests](../../../tests/consensus/test_vote_reques
 Peer failure costs one possible grant. Failure to persist a higher term makes
 the local voter unavailable. The tests simulate network responses.
 
+### Task 9 · Majority counting and leader promotion
+
+**1. Why does a five-voter cluster still need three votes if two nodes are offline?**
+
+The majority comes from the configured membership at election start. Any
+two groups of three among five overlap. A voter in that overlap can support
+only one candidate per term. Shrinking the denominator to reachable peers
+could let two isolated groups both claim leadership.
+
+**2. How many votes does A have if B replies twice and A also appears in the replies?**
+
+A has two distinct votes, its durable self-vote and B's grant. That elects A
+in the three-voter profile. In the five-voter profile A still needs one more
+configured voter. A storage node or an unknown peer contributes zero.
+
+**3. Why check the role and term again after collecting a majority?**
+
+A might receive a valid heartbeat while the result waits for the SQLite
+worker. The heartbeat makes A a follower, even if its term stays the same.
+The worker checks the role, term and saved candidate before setting the
+leader identity. Restart also returns the voter to follower status while
+preserving the vote.
+
+**Walkthrough** — Compare the [majority cases](../../../tests/consensus/test_promotion.py)
+with the [three-voter test](../../../tests/consensus/test_vote_requests.py).
+The latter uses real vote handlers and independent SQLite files in one process.
+It checks local promotion. Live network timing and failover still need measurement.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -292,3 +320,4 @@ the local voter unavailable. The tests simulate network responses.
 | Task 6 · Starting an election | Pending | | |
 | Task 7 · Election deadlines | Pending | | |
 | Task 8 · Outgoing vote requests | Pending | | |
+| Task 9 · Majority and promotion | Pending | | |

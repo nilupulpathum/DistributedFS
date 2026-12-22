@@ -1,7 +1,30 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–7 were pushed. Task 8 passed local checks.
+Branch `member2`. Tasks 1–8 were pushed. Task 9 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-22 · Task 9 · Majority and promotion (A03, D2)
+
+Task 8 commit `3c77db8` was approved and pushed to `origin/member2`.
+The student requested NEXT. The agent changed `terms.py` and `vote_requests.py`
+under `src/distributedfs/consensus/`, added `tests/consensus/test_promotion.py`
+and extended `tests/consensus/test_vote_requests.py`. Initially 12 new cases
+failed because the promotion methods were missing.
+
+Host commands used a fresh temporary directory for each test run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_promotion.py tests/consensus/test_vote_requests.py` — 25 passed, including 13 new cases.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 114 passed.
+- `python -m ruff check .` — passed.
+
+One local test connected the candidate to two real vote handlers through an
+in-process transport double. Three separate SQLite files shared one worker.
+One peer granted and one retained its prior self-vote. The candidate won 2–1.
+Other cases covered both membership sizes, duplicates, nonmembers, replay,
+step-down and restart. Docker was unavailable. Live HTTP still requires M3.
+
+The runtime should pass the request from poll_election to run_election.
+Task 10 covers heartbeats and split-vote recovery. Shared contracts are unchanged.
 
 ## 2026-12-22 · Task 8 · Outgoing vote requests (A03, D2)
 

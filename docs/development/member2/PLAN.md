@@ -79,9 +79,19 @@ Intended commit — `feat(consensus): randomize Raft election deadlines`
 [VoteRequester](../../../src/distributedfs/consensus/vote_requests.py) sends
 the local candidate's request once per remote voter per call. It reports
 distinct grants for the active round. [Local tests](../../../tests/consensus/test_vote_requests.py)
-use real SQLite and scripted transport responses. Live HTTP integration awaits M3.
+use real SQLite and scripted transport responses. Pushed as `3c77db8`. Live HTTP integration awaits M3.
 
 Intended commit — `feat(consensus): request votes from configured peers`
+
+## Task 9 · Majority counting and leader promotion
+
+[VoteRequester.run_election](../../../src/distributedfs/consensus/vote_requests.py)
+collects the grants for one round. [TermTracker.try_promote](../../../src/distributedfs/consensus/terms.py)
+checks the active campaign on the worker and counts the durable self-vote
+once. The fixed thresholds are two of three and three of five. Local tests
+passed. Runtime integration and viva review are pending.
+
+Intended commit — `feat(consensus): promote candidates with a verified majority`
 
 ## Approved sequence
 
@@ -106,6 +116,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next verify the active term and distinct majority before promoting the candidate.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover leader heartbeats and split-vote recovery.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
