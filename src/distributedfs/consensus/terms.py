@@ -90,6 +90,16 @@ class TermTracker:
         self._reset_timer()
         return request
 
+    def is_campaigning(self, request: RequestVoteRequest) -> bool:
+        """Check a round on the serialized worker before using network results."""
+        if self._failed:
+            raise RuntimeError("Voter unavailable after persistence failure")
+        return (
+            self.role == "candidate"
+            and self.state.current_term == request.term
+            and self.state.voted_for == request.candidate
+        )
+
     def record_vote(self, candidate: Voter) -> bool:
         """Record an eligible candidate in the observed term before acknowledging."""
         if self._failed:

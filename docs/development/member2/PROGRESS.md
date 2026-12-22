@@ -1,7 +1,31 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–6 were pushed. Task 7 passed local checks.
+Branch `member2`. Tasks 1–7 were pushed. Task 8 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-22 · Task 8 · Outgoing vote requests (A03, D2)
+
+Task 7 commit `7d9f10a` was approved and pushed to `origin/member2`.
+The student requested NEXT. The agent created `src/distributedfs/consensus/vote_requests.py`
+and `tests/consensus/test_vote_requests.py`, and added a campaign check to
+`src/distributedfs/consensus/terms.py`. Initial collection failed because
+the new module was missing.
+
+Host commands used fresh temporary directories.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_vote_requests.py` — 12 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 101 passed including the 12 above.
+- `python -m ruff check .` — passed.
+
+Both voter profiles exercised concurrent calls with one trace ID. The tests
+used scripted Transport.post replies, temporary SQLite and one simulated
+write failure. They checked peer timeout, cancellation, stale replies,
+superseded rounds and durable step-down. Docker and live HTTP remain pending.
+
+The runtime must supply M3's transport and trace ID, the same TermTracker
+and single worker as VoteHandler, and the request from poll_election.
+Shared interfaces remain at v1. Task 9 must recheck the round on the worker
+and include the durable self-vote once when deciding on promotion.
 
 ## 2026-12-22 · Task 7 · Randomized election deadlines (A03, D2)
 

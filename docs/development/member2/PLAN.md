@@ -70,9 +70,18 @@ Intended commit — `feat(consensus): start elections with a durable self-vote`
 a monotonic deadline. The serialized voter worker checks it in
 `TermTracker.poll_election()` before starting a round. [Tests](../../../tests/consensus/test_election_timer.py)
 use a controlled clock, scripted draws and temporary SQLite files. Local checks
-passed. Runtime scheduling and peer requests are pending.
+passed. Pushed as `7d9f10a`. Runtime scheduling is pending.
 
 Intended commit — `feat(consensus): randomize Raft election deadlines`
+
+## Task 8 · Send RequestVote to peers
+
+[VoteRequester](../../../src/distributedfs/consensus/vote_requests.py) sends
+the local candidate's request once per remote voter per call. It reports
+distinct grants for the active round. [Local tests](../../../tests/consensus/test_vote_requests.py)
+use real SQLite and scripted transport responses. Live HTTP integration awaits M3.
+
+Intended commit — `feat(consensus): request votes from configured peers`
 
 ## Approved sequence
 
@@ -97,6 +106,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next send election requests to configured peers through the bounded transport.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next verify the active term and distinct majority before promoting the candidate.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 7. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 8. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -250,6 +250,36 @@ follower or candidate starts one round and saves its self-vote. The next poll
 uses a new deadline. [The tests](../../../tests/consensus/test_election_timer.py)
 drive these checks directly. Live timing still depends on the runtime's polling interval.
 
+### Task 8 · Requesting votes from peers
+
+**1. Why contact two peers in development and four in the demonstration?**
+
+Each configured voter except the candidate gets one request. The candidate
+already saved its own vote. All requests in the round carry the same trace ID
+so the team can follow them across containers. The transport validates the
+reply sender. The requester associates each grant with the contacted voter ID.
+
+**2. What happens if one peer grants a vote and another never answers?**
+
+Requests run concurrently. The slow peer reaches its RPC deadline and
+contributes no vote. The fast grant remains available if the round is current.
+In a three-voter cluster that grant plus the self-vote would reach two votes.
+Five voters require three. Task 9 will decide whether to promote the candidate.
+
+**3. Can two grants become unusable before the round finishes?**
+
+Yes. Suppose A campaigns in term 2. Two peers grant votes, then a third
+refuses in term 5. A must step down and persist term 5 with no vote. The
+term-2 grants are discarded. Even a heartbeat in term 2 can end A's candidacy.
+The next step must recheck the role and term because they can change again
+while the result waits for processing.
+
+**Walkthrough** — Follow [request_votes](../../../src/distributedfs/consensus/vote_requests.py)
+from the first campaign check to the final one. Compare the slow-peer,
+cancelled-round and disk-error [tests](../../../tests/consensus/test_vote_requests.py).
+Peer failure costs one possible grant. Failure to persist a higher term makes
+the local voter unavailable. The tests simulate network responses.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -261,3 +291,4 @@ drive these checks directly. Live timing still depends on the runtime's polling 
 | Task 5 · Receiving RequestVote | Pending | | |
 | Task 6 · Starting an election | Pending | | |
 | Task 7 · Election deadlines | Pending | | |
+| Task 8 · Outgoing vote requests | Pending | | |
