@@ -2,16 +2,18 @@
 
 Branch `member4`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Next increment** — Specify temporary-volume tests for a valid object, a wrong digest and a repeated put.
+**Next increment** — Loop 2: Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` in `src/distributedfs/storage/`.
 
-| Stage | Area | Objective | Dependency | Test and exit condition |
-|---|---|---|---|---|
-| 1 | `src/distributedfs/storage/` | Specify valid, corrupt and repeated put fixtures | Temporary volume | Verify key, size and digest for expected result |
-| 2 | `src/distributedfs/storage/` | Build safe durable local writes and verified fetch in separate loops | Blob and StorageAck | No positive ack for invalid content, identical retry safe |
-| 3 | `src/distributedfs/replication/` | Student implements placement and distinct receipt checks | Scripted peers | Duplicate or wrong receipt rejected, two valid stores permit submission |
-| 4 | `src/distributedfs/replication/` | Coordinate submission, retries and conflict mapping | Fake Consensus | Only applied creation yields success, orphan remains hidden |
-| 5 | `src/distributedfs/replication/` | Add listing and verified download fallback | Frozen catalog | Corrupt first copy skipped, all bad fail visibly |
-| 6 | `src/distributedfs/replication/` | Student implements repair of missing and damaged copies | Recovery callback and verified source | Third copy restored, no change to committed metadata |
+| Loop | Stage | Area | Objective | Dependency | Test and exit condition | Status |
+|---|---|---|---|---|---|---|
+| 1 | 1 | `tests/storage/` | Specify valid, corrupt, boundary (0 B / 64 KiB), and repeated put fixtures | Temporary volume | 9 failing spec tests (`test_storage.py`) + 16 contract tests pass; Ruff clean | Done |
+| 2 | 2 | `src/distributedfs/storage/` | Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` | `Blob`, `StorageAck` | Put tests pass; no positive ack for invalid content; identical retry safe | Next |
+| 3 | 2 | `src/distributedfs/storage/` | Implement verified `Storage.fetch` with missing/corrupt detection | `FileKey`, `Blob` | Fetch returns verified `Blob`; missing/tampered bytes raise `OperationError` | Pending |
+| 4 | 3 | `src/distributedfs/replication/` | Student implements placement and distinct receipt checks | Scripted peers | Duplicate/wrong receipt rejected; `< 2` valid stores -> `insufficient_replicas` | Pending |
+| 5 | 4 | `src/distributedfs/replication/` | Coordinate `Files.create`, retries, and conflict mapping | Fake `Consensus` | Only `created` yields success; `name_conflict`/`id_reused` -> 409; orphan hidden | Pending |
+| 6 | 5 | `src/distributedfs/replication/` | Add `Files.list_files` and verified `Files.download` fallback | Frozen `Catalog` | Corrupt first copy skipped; all bad fail visibly | Pending |
+| 7 | 6 | `src/distributedfs/replication/` | Student implements `Files.repair` of missing and damaged copies | Recovery callback, verified source | Third copy restored; no change to committed metadata | Pending |
+| 8 | 6 | `tests/integration/replication/` | Add real-peer integration tests for E0, E5, and E6 | Peer services | Receipts, conflicts, and repair verified across stores | Pending |
 
 Use one observable change per loop. Split multi-part stages before starting them. Record intended commit subject, owned paths, prerequisites and a failing or boundary case for the selected increment. Use doubles until peers integrate.
 

@@ -1,6 +1,20 @@
 # Member 4 · Progress
 
-Branch `member4`. Phase 0 pending. No member implementation, integration result or push decision is recorded. Initial proposal — Specify temporary-volume tests for a valid object, a wrong digest and a repeated put.
+Branch `member4`. Phase 1 approved; Loop 1 completed locally (pending commit/push). Next increment — Loop 2: Implement `storage.build`, `storage.count`, and atomic durable `Storage.put`.
+
+## Loop 1 · 2026-12-22 · Phase 2 (Foundations — Test-first spec)
+
+- **Requirement**: F1, D4 (valid, corrupt, boundary, and idempotent storage fixtures).
+- **Acceptance test**: `tests/storage/test_storage.py` (9 tests covering valid put/fetch, 0 B and 65,536 B bounds, wrong digest, wrong size, invalid/whitespace base64, and idempotent repeated put).
+- **Files**: `tests/storage/test_storage.py` (created), `docs/development/member4/{PLAN,PROGRESS,VIVA_NOTES}.md` (updated).
+- **Student contribution**: Approved 8-loop plan and answered all 3 viva questions (object identity vs filename, fail-closed zero-persistence invariant, and retry idempotency).
+- **Design decision**: Keyed storage tests by `FileKey(request_id, sha256, size)` on isolated `tmp_path` volumes; kept filename out of storage layer.
+- **Commands & results** (Docker `metadata-1`):
+  - `docker compose run --rm --no-deps metadata-1 ruff check tests/storage/test_storage.py` → `All checks passed!`
+  - `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"` → `9 failed, 16 passed in 0.22s` (16 contract tests pass; 9 new storage tests fail deterministically with `AttributeError: module 'distributedfs.storage' has no attribute 'build'`).
+- **Mocked / local dependencies**: `tmp_path` temporary directory; no `distributedfs.storage` implementation yet (Stage 2).
+- **Integration owner / status**: Locally tested only; M3 will consume `storage.build` and `storage.count`.
+- **Next task**: Loop 2 — Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` in `src/distributedfs/storage/`.
 
 ## Resume
 
