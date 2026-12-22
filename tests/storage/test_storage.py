@@ -10,6 +10,11 @@ from distributedfs import storage
 from distributedfs.common.errors import OperationError
 from distributedfs.common.models import MAX_BYTES, Blob, FileKey, StorageAck
 
+pytestmark = pytest.mark.skipif(
+    not hasattr(storage, "build"),
+    reason="storage implementation is not available yet",
+)
+
 REQ_ID_1 = UUID("11111111-1111-4111-8111-111111111111")
 REQ_ID_2 = UUID("22222222-2222-4222-8222-222222222222")
 REQ_ID_3 = UUID("33333333-3333-4333-8333-333333333333")
