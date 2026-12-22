@@ -102,6 +102,23 @@ class TermTracker:
             and self.state.voted_for == request.candidate
         )
 
+    def is_leader(self, request: AppendEntriesRequest) -> bool:
+        """Check that this tracker still leads the request's term on the worker."""
+        if self._failed:
+            raise RuntimeError("Voter unavailable after persistence failure")
+        return (
+            self.role == "leader"
+            and self.leader == request.leader
+            and self.state.current_term == request.term
+        )
+
+    def retry_campaign(self, request: RequestVoteRequest) -> bool:
+        """Arm a fresh deadline after a failed round that is still current."""
+        if not self.is_campaigning(request):
+            return False
+        self._reset_timer()
+        return True
+
     def try_promote(self, request: RequestVoteRequest, grants: Iterable[Voter]) -> bool:
         """Consume this round's peer grants and change role on the serialized worker."""
         if not self.is_campaigning(request) or request.candidate not in self._campaign_voters:

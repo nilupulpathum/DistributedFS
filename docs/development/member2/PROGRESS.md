@@ -1,7 +1,40 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–8 were pushed. Task 9 passed local checks.
-The student confirmed understanding and requested the commit. Viva practice remains deferred.
+Branch `member2`. Tasks 1–9 are on `origin/member2`. Task 10 passed local checks
+and waits for review. Viva practice remains deferred.
+
+## 2026-12-22 · Task 10 · Leader heartbeats and split-vote recovery (A03, A26, D2)
+
+Task 9 commit `8c70ce9` was approved and already present on `origin/member2`
+when this loop resumed, so there was no pending push. The student requested
+NEXT. The agent created `src/distributedfs/consensus/heartbeats.py`,
+`tests/consensus/test_heartbeats.py` and `tests/consensus/test_split_vote.py`.
+It added `is_leader` and `retry_campaign` to `terms.py` and made a failed
+`run_election` re-arm only a still-current round.
+
+At first the heartbeat tests failed collection because the module was missing.
+Four later failures were a test-harness mistake: a Pydantic response assigned
+directly as an `AsyncMock` side effect was iterated as a tuple. A callable that
+returns the response fixed the harness. No production behaviour changed for it.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_heartbeats.py tests/consensus/test_split_vote.py tests/consensus/test_vote_requests.py tests/consensus/test_election_timer.py tests/consensus/test_promotion.py` — 44 passed, including 13 new cases.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 127 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+The heartbeat cases cover the exact empty AppendEntries sent to both peers,
+empty-log prefix zero, same-term refusals, unreachable peers, a higher-term
+reply, a same-term rival heartbeat, a follower that must not send, a rejected
+commit bound, cancellation and a simulated SQLite write failure. The split-vote
+cases use a controlled clock and scripted draws to show a retry only after a
+fresh deadline, no re-arm after a higher term, and no re-arm after a win.
+
+No live HTTP, periodic scheduling, log replication or Docker run occurred.
+`prev_index` is the leader's tail until per-peer replication state exists.
+Shared contracts are unchanged. The runtime must call `HeartbeatSender.send`
+every `heartbeat_ms` on the same worker, and reuse the round for read barriers.
+Next is AppendEntries processing and log replication.
 
 ## 2026-12-22 · Task 9 · Majority and promotion (A03, D2)
 

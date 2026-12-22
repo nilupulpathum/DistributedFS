@@ -72,7 +72,11 @@ class VoteRequester:
         """Collect one started round and report whether it promoted this candidate."""
         grants = await self.request_votes(request, trace_id)
         # A higher term or a heartbeat may have arrived since collection finished.
-        return await self._on_worker(lambda: self._terms.try_promote(request, grants))
+        if await self._on_worker(lambda: self._terms.try_promote(request, grants)):
+            return True
+        # Retry only this still-current round, after a fresh randomized timeout.
+        await self._on_worker(lambda: self._terms.retry_campaign(request))
+        return False
 
     async def request_votes(
         self, request: RequestVoteRequest, trace_id: UUID

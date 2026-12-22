@@ -8,8 +8,8 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 8. The student deferred viva practice.
-Try answering each question aloud before reading the notes.
+Understanding confirmed for Tasks 1 through 8. Viva review for Tasks 9 and 10
+remains deferred. Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
 ### Task 1 · One vote per term
@@ -308,6 +308,61 @@ with the [three-voter test](../../../tests/consensus/test_vote_requests.py).
 The latter uses real vote handlers and independent SQLite files in one process.
 It checks local promotion. Live network timing and failover still need measurement.
 
+### Task 10 · Leader heartbeats and split-vote recovery
+
+**1. Why does a leader send an empty AppendEntries instead of another vote request?**
+
+An empty AppendEntries is a heartbeat. It says "I am still the leader of this
+term" without changing any log. A follower that accepts it resets its election
+deadline, so it does not start an election. A new RequestVote would begin a
+new term and could replace a healthy leader. It also does not prove that the
+sender leads: the receiver decides whether to grant a vote.
+
+**2. What is a split vote, and why wait for a new timeout before retrying?**
+
+Suppose three candidates start together and each votes for itself. Nobody has
+two votes, so that term elects no leader. Votes in a term cannot be changed,
+so retrying in the same term cannot help. Each candidate waits for its own
+randomized timeout. The first to expire starts the next term, where peers may
+have moved on. Fresh random deadlines make a repeated tie unlikely and avoid a
+tight retry loop that would burn terms and messages.
+
+**3. Why throw away acknowledgements if a heartbeat from another leader arrives mid-round?**
+
+The acknowledgements belong to a role and term that no longer exist. A
+same-term heartbeat from another leader makes the receiver a follower; a
+higher term does too. Counting the old replies afterwards could let a stale
+leader believe it still has a majority. A read served from that belief could
+return old data. The final check runs on the serialized SQLite worker, so a
+delayed reply cannot restore the old round.
+
+**Walkthrough** — In [heartbeats.py](../../../src/distributedfs/consensus/heartbeats.py),
+`send` first asks the worker to build a request. `_prepare` returns None unless
+the tracker is still leader of its term. It then sends one empty AppendEntries
+per peer in parallel with the RPC timeout. Every reply is observed on the
+worker, so a higher term is persisted and ends leadership immediately. Only a
+same-term `success=true` reply is acknowledged. The last worker check is
+`is_leader`, which re-reads the role, leader identity and term. In
+[terms.py](../../../src/distributedfs/consensus/terms.py), `retry_campaign`
+re-arms the election timer only if the failed request is still the current
+campaign.
+
+**Real-world example** — etcd, Consul and TiKV leaders send heartbeats to keep
+followers from campaigning. A split vote looks like two groups that each start
+an election at the same moment; randomized timeouts break the tie.
+
+**What the tests do and do not prove** — [Heartbeat tests](../../../tests/consensus/test_heartbeats.py)
+use real SQLite and scripted transport replies for refusals, timeouts, higher
+terms, rival heartbeats, cancellation and a write failure. [Split-vote tests](../../../tests/consensus/test_split_vote.py)
+use a controlled clock and scripted draws. They do not prove real HTTP timing,
+periodic scheduling, log repair or Docker behaviour. No live election ran.
+
+**Connection to other members** — M3 supplies `Transport.post`, envelopes and
+the trace ID, and its runtime will call `send` every `heartbeat_ms` and cancel
+it on shutdown. The same round can later serve M2's fresh read barrier. M1's
+clock is not involved: election deadlines use local monotonic time. M4 is not
+involved until a committed command is applied.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -321,3 +376,14 @@ It checks local promotion. Live network timing and failover still need measureme
 | Task 7 · Election deadlines | Pending | | |
 | Task 8 · Outgoing vote requests | Pending | | |
 | Task 9 · Majority and promotion | Pending | | |
+| Task 10 · Heartbeats and split-vote retry | Pending | | |
+
+## Task 10 viva practice (deferred)
+
+Answer each question aloud in your own words before reading the study notes above.
+
+1. Why does a leader send an empty AppendEntries instead of another vote request?
+2. What is a split vote, and why wait for a new randomized timeout before retrying?
+3. Why throw away acknowledgements if a heartbeat from another leader arrives mid-round?
+
+No student answers have been recorded. Practice stays deferred until the student asks for it.

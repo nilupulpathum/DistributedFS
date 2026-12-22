@@ -93,6 +93,20 @@ passed. Runtime integration and viva review are pending.
 
 Intended commit — `feat(consensus): promote candidates with a verified majority`
 
+## Task 10 · Leader heartbeats and split-vote recovery
+
+[HeartbeatSender](../../../src/distributedfs/consensus/heartbeats.py) sends one
+empty AppendEntries round from the current leader to every configured peer. It
+returns only same-term successful acknowledgements and discards them if a
+heartbeat or higher term supersedes the round. [TermTracker.retry_campaign](../../../src/distributedfs/consensus/terms.py)
+arms one fresh randomized deadline after a failed election round, and
+[VoteRequester.run_election](../../../src/distributedfs/consensus/vote_requests.py)
+calls it only while that round is still current. [Heartbeat tests](../../../tests/consensus/test_heartbeats.py)
+use scripted transport replies and real SQLite; [split-vote tests](../../../tests/consensus/test_split_vote.py)
+use a controlled clock and scripted draws. Local checks passed. Viva deferred.
+
+Intended commit — `feat(consensus): send leader heartbeats and retry split votes`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -116,6 +130,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover leader heartbeats and split-vote recovery.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries processing and log replication.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
