@@ -563,6 +563,55 @@ committed entries or power-loss recovery.
 The metadata state machine applies committed entries next. M4's commands are the
 payload, and the read barrier will reuse the commit index.
 
+### Task 13a · Metadata state machine
+
+**1. Why decide by log order instead of timestamps or arrival time?**
+
+Raft gives one agreed total order. Two concurrent creates for the same name may
+arrive at the leader in any order, but every replica applies the committed log
+in the same index order. Wall clocks can tie or be skewed, and Lamport stamps
+show causality but grant no authority to commit. Applying by index makes every
+replica choose the same winner.
+
+**2. Why keep a result ledger keyed by request ID?**
+
+A client may retry after a timeout because it does not know the outcome, and
+duplicate log entries may exist. Without a ledger, a retry could get a different
+answer or a duplicate entry could create a second record. The ledger stores the
+first outcome: identical input returns it, including a conflict, and different
+input with the same ID returns `id_reused`. That makes application idempotent.
+
+**3. Why update the applied index in the same transaction as the file and ledger?**
+
+Crash atomicity. If the file were written but the index not, replay would apply
+the entry twice. If the index advanced but the file was not written, the command
+would be considered applied but be missing. One SQLite transaction is all or
+nothing, so a restart knows exactly what was applied.
+
+**Walkthrough** — In [state_machine.py](../../../src/distributedfs/metadata/state_machine.py),
+`apply` reserves the writer, checks for the next index, decides the outcome,
+writes the catalog and ledger rows, and advances the index before committing.
+`_saved_result` checks the request ID first, then compares filename, size and
+digest. Replicas are ignored because a retry may have staged on different
+stores, but a created file keeps its original replica list. `snapshot` sorts by
+filename.
+
+**Real-world example** — Two clients upload `a.txt` at the same moment. The first
+committed entry creates it; the second gets `name_conflict` (HTTP 409). If the
+first client times out and retries with a different store set, it still gets its
+original `created` result.
+
+**What the tests do and do not prove** — [State machine tests](../../../tests/metadata/test_state_machine.py)
+use real SQLite and cover no-ops, first-name-wins, identical-content conflicts,
+retries, changed replicas, `id_reused`, sorted catalogs, out-of-order rejection,
+restart and missing state. They do not prove a live Raft pipeline, a crash in
+the middle of a transaction or multi-process access.
+
+**Connection to other members** — M4 calls `consensus.submit` and maps the
+result to HTTP. Consensus delivers only committed entries in order. M3's runtime
+will drive replay. M1 returns the catalog through `GET /files` after a read
+barrier.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -581,6 +630,7 @@ payload, and the read barrier will reuse the commit index.
 | Task 11b · AppendEntries receiver | Pending | | |
 | Task 12a · Leader replication state | Pending | | |
 | Task 12b · Majority commitment | Pending | | |
+| Task 13a · Metadata state machine | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -615,6 +665,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why can't a leader commit an old-term entry just because a majority has it?
 2. Why append a no-op on election?
 3. Why count the leader itself and only distinct voters?
+
+**Task 13a**
+
+1. Why decide by log order instead of timestamps or arrival time?
+2. Why keep a result ledger keyed by request ID?
+3. Why update the applied index in the same transaction as the file and ledger?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

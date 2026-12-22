@@ -149,6 +149,17 @@ commit advertisement. Local checks passed.
 
 Intended commit — `feat(consensus): commit a current-term entry by majority match`
 
+## Task 13a · Metadata state machine
+
+[MetadataStateMachine](../../../src/distributedfs/metadata/state_machine.py)
+applies exactly the next committed entry and commits the file effect, result
+ledger and applied index in one SQLite transaction. First committed name wins;
+retries compare filename, size and digest while ignoring replicas; a reused ID
+with different input returns `id_reused`. [Tests](../../../tests/metadata/test_state_machine.py)
+cover no-ops, conflicts, retries, restart and ordering. Local checks passed.
+
+Intended commit — `feat(metadata): apply ordered entries with a durable result ledger`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -172,6 +183,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the metadata state machine: apply one ordered entry, then the ledger and restart replay.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover replaying committed log entries on restart.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

@@ -1,8 +1,33 @@
 # Member 2 · Progress
 
-Branch `member2` at `951c780`. Tasks 1–12a are on `origin/member2`. Task 12b
+Branch `member2` at `9ff8723`. Tasks 1–12b are on `origin/member2`. Task 13a
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-22 · Task 13a · Metadata state machine (A03, A06, D2, P2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/metadata/state_machine.py` and
+`tests/metadata/test_state_machine.py`. The first run failed collection because
+the module did not exist. No shared contract changed.
+
+`MetadataStateMachine` applies only the next entry. A no-op advances the index.
+A create decides by log order: a saved request ID returns its first outcome, a
+taken filename records `name_conflict`, otherwise the file is inserted as
+`created`. Retries compare filename, size and digest and ignore replicas. A
+reused ID with different input returns `id_reused` without replacing the
+record. The file effect, ledger row and applied index commit in one SQLite
+transaction. `snapshot()` returns the applied index and files sorted by name.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/metadata/test_state_machine.py` — 13 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 186 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no replay driver, read barrier, periodic run loop, live HTTP or Docker
+run yet. A crash inside the transaction is not simulated; restart after commit
+is. Next is replaying committed log entries on restart.
 
 ## 2026-12-22 · Task 12b · Majority-based commitment (A03, A06, D2)
 
