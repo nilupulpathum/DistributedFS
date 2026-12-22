@@ -8,7 +8,7 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 ## Agent-prepared study notes
 
-Understanding confirmed for Tasks 1 through 6. The student deferred viva practice.
+Understanding confirmed for Tasks 1 through 7. The student deferred viva practice.
 Try answering each question aloud before reading the notes.
 The examples describe required behaviour. No live election has been demonstrated.
 
@@ -219,6 +219,37 @@ A read error prevents a request. [The eight tests](../../../tests/consensus/test
 cover local state and recovery. A live election still requires timers, peer
 requests and a majority decision.
 
+### Task 7 · Randomized election deadlines
+
+**1. Why draw a new timeout for each round?**
+
+If several followers start together, they may vote for themselves and split
+the vote. Independent draws give one voter a chance to start earlier in the
+next round. In development each draw is between 800 and 1,500 ms. Polling
+reads the same deadline until a reset. Drawing on each poll could keep
+postponing the election.
+
+**2. Why use a monotonic clock?**
+
+Election timeouts measure elapsed time. A wall-clock adjustment could make a
+healthy leader appear overdue. The timer converts milliseconds to nanoseconds
+and compares the monotonic reading with the deadline. The test checks one
+nanosecond before expiry and exactly at expiry.
+
+**3. Which messages should postpone a campaign?**
+
+Suppose the deadline is 800 ms. A valid leader heartbeat arrives at 799 ms
+and the next draw is 800 ms. The new deadline is 1,599 ms. Granting a vote
+also refreshes the deadline. Stale heartbeats and refusals by a follower
+cannot keep an election from starting. A leader ignores its timer and gets a
+fresh interval on stepping down.
+
+**Walkthrough** — Follow [the timer](../../../src/distributedfs/consensus/election_timer.py)
+into [poll_election](../../../src/distributedfs/consensus/terms.py). An expired
+follower or candidate starts one round and saves its self-vote. The next poll
+uses a new deadline. [The tests](../../../tests/consensus/test_election_timer.py)
+drive these checks directly. Live timing still depends on the runtime's polling interval.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -229,3 +260,4 @@ requests and a majority decision.
 | Task 4 · Candidate log freshness | Pending | | |
 | Task 5 · Receiving RequestVote | Pending | | |
 | Task 6 · Starting an election | Pending | | |
+| Task 7 · Election deadlines | Pending | | |

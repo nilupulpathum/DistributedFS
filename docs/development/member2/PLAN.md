@@ -60,9 +60,19 @@ Intended commit — `feat(consensus): persist and validate Raft votes`
 [TermTracker.start_election](../../../src/distributedfs/consensus/terms.py)
 prepares a vote request using the local log tail and persists the next term
 and self-vote together. [Local checks](../../../tests/consensus/test_election_start.py)
-cover restart, a second round, delayed replies and failures. Viva deferred.
+cover restart, a second round, delayed replies and failures. Pushed as `09736e2`. Viva deferred.
 
 Intended commit — `feat(consensus): start elections with a durable self-vote`
+
+## Task 7 · Randomized election timeouts
+
+[ElectionTimer](../../../src/distributedfs/consensus/election_timer.py) draws
+a monotonic deadline. The serialized voter worker checks it in
+`TermTracker.poll_election()` before starting a round. [Tests](../../../tests/consensus/test_election_timer.py)
+use a controlled clock, scripted draws and temporary SQLite files. Local checks
+passed. Runtime scheduling and peer requests are pending.
+
+Intended commit — `feat(consensus): randomize Raft election deadlines`
 
 ## Approved sequence
 
@@ -87,6 +97,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover randomized election timeouts using a monotonic clock.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next send election requests to configured peers through the bounded transport.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

@@ -1,7 +1,28 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–5 were pushed. Task 6 passed local checks.
+Branch `member2`. Tasks 1–6 were pushed. Task 7 passed local checks.
 The student confirmed understanding and requested the commit. Viva practice remains deferred.
+
+## 2026-12-22 · Task 7 · Randomized election deadlines (A03, D2)
+
+Task 6 commit `09736e2` was approved and pushed to `origin/member2`. The
+student requested NEXT. The agent created `src/distributedfs/consensus/election_timer.py`
+and `tests/consensus/test_election_timer.py`, and updated
+`src/distributedfs/consensus/terms.py`. Initial collection failed because
+the timer module was missing.
+
+Host commands used a fresh temporary directory per test run.
+
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/consensus/test_election_timer.py` — 6 passed.
+- `python -m pytest -q -p no:cacheprovider --basetemp <temp> --tb=line tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 89 passed including the 6 above.
+- `python -m ruff check .` — passed.
+
+Scripted draws covered both timeout limits. A controlled clock verified the
+nanosecond boundary, candidate retry, heartbeat and grant resets, stale traffic
+and leader step-down. SQLite recorded the new self-vote. Docker was unavailable.
+Shared interfaces remain at v1. The future consensus run loop must supply an
+ElectionTimer and poll on the same worker as vote handling. The next task
+uses M3's transport to send the returned request to peers.
 
 ## 2026-12-22 · Task 6 · Local election start (A03, D2)
 

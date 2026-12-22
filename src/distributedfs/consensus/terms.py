@@ -8,6 +8,7 @@ from distributedfs.common.messages import (
 )
 from distributedfs.common.models import NodeConfig, Voter
 
+from .election_timer import ElectionTimer
 from .persistence import ElectionState, RaftPersistence
 
 Role = Literal["follower", "candidate", "leader"]
@@ -17,8 +18,9 @@ RaftMessage = RequestVoteRequest | RequestVoteResponse | AppendEntriesRequest | 
 class TermTracker:
     """Own the local election state. Restart as a follower without a leader hint."""
 
-    def __init__(self, store: RaftPersistence) -> None:
+    def __init__(self, store: RaftPersistence, timer: ElectionTimer | None = None) -> None:
         self._store = store
+        self._timer = timer
         self._state = store.load_state()
         self.role: Role = "follower"
         self.leader: Voter | None = None
@@ -35,6 +37,22 @@ class TermTracker:
         self._store.save_state(state)
         self._state = state
         self._failed = False
+
+    def _reset_timer(self) -> None:
+        if self._timer is not None:
+            self._timer.reset()
+
+    def poll_election(
+        self, node: Voter, last_entry: Callable[[], LogEntry | None]
+    ) -> RequestVoteRequest | None:
+        """Check the latest deadline on the worker immediately before campaigning."""
+        if self._timer is None:
+            raise RuntimeError("Election timer is required for polling")
+        if self._failed:
+            raise RuntimeError("Voter unavailable after persistence failure")
+        if self.role == "leader" or not self._timer.expired():
+            return None
+        return self.start_election(node, self._timer.config, last_entry)
 
     def start_election(
         self,
@@ -69,15 +87,18 @@ class TermTracker:
         self.leader = None
         self._persist(ElectionState(request.term, node))
         self.role = "candidate"
+        self._reset_timer()
         return request
 
     def record_vote(self, candidate: Voter) -> bool:
         """Record an eligible candidate in the observed term before acknowledging."""
         if self._failed:
             raise RuntimeError("Voter unavailable after persistence failure")
-        if self.state.voted_for is not None:
-            return self.state.voted_for == candidate
-        self._persist(ElectionState(self.state.current_term, candidate))
+        if self.state.voted_for is None:
+            self._persist(ElectionState(self.state.current_term, candidate))
+        elif self.state.voted_for != candidate:
+            return False
+        self._reset_timer()
         return True
 
     def observe(self, message: RaftMessage) -> Literal["stale", "current", "advanced"]:
@@ -91,6 +112,7 @@ class TermTracker:
         if message.term < self.state.current_term:
             return "stale"
 
+        was_leader = self.role == "leader"
         advanced = message.term > self.state.current_term
         if advanced:
             # Relinquish authority even if the disk cannot record the new term.
@@ -102,4 +124,8 @@ class TermTracker:
         if isinstance(message, AppendEntriesRequest):
             self.role = "follower"
             self.leader = message.leader
+            self._reset_timer()
+        elif advanced and was_leader:
+            # The old deadline was inactive throughout leadership.
+            self._reset_timer()
         return "advanced" if advanced else "current"
