@@ -1,6 +1,21 @@
 # Member 4 · Progress
 
-Branch `member4`. Phase 2 (Foundations): Loop 1 (`5292eff`, pushed to `origin/member4`) and Loop 2 completed locally. Next increment — Loop 3: Verify `Storage.fetch` missing/corrupt fault paths with explicit tests.
+Branch `member4`. Phase 2 (Foundations): Loops 1–2 pushed to `origin/member4`; Loop 3 completed locally. Next increment — Loop 4 (Student-authored core): Placement and distinct receipt verification in `src/distributedfs/replication/`.
+
+## Loop 3 · 2026-12-24 · Phase 2 (Foundations — Verified `Storage.fetch` fault paths)
+
+- **Previous loop commit & push**: `71279f2 feat(storage): implement atomic durable put and count` + `b6960f7 Merge remote-tracking branch 'origin/member4' into member4` — pushed to `origin/member4` (`3074bbe..b6960f7`).
+- **Requirement**: F2, D4, E6 (verified fetch, explicit `missing` vs. `corrupt` errors, no silent corruption on retry).
+- **Acceptance test**: `tests/storage/test_storage.py` (5 new fault tests: missing key, corrupt disk bytes, truncated disk bytes, `FileKey.size` mismatch, corrupt existing object on `put` retry; 30 total tests pass).
+- **Files**: `tests/storage/test_storage.py` (updated), `docs/development/member4/{PLAN,PROGRESS,VIVA_NOTES}.md` (updated).
+- **Student contribution**: Answered all 3 viva questions explaining re-verification on `fetch`, fail-closed `corrupt` detection on `put` retry, and how `missing` vs. `corrupt` informs `Files.download` and `Files.repair`.
+- **Design decision**: Kept `missing` (404) and `corrupt` (502) distinct at the storage boundary so `replication` can fall back cleanly and record bad hashes in E6.
+- **Commands & results** (Docker `metadata-1`):
+  - `docker compose run --rm --no-deps metadata-1 ruff check src/distributedfs/storage tests/storage` → `All checks passed!`
+  - `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"` → `30 passed in 0.45s`.
+- **Mocked / local dependencies**: `tmp_path` volumes; no HTTP transport or metadata nodes yet.
+- **Integration owner / status**: Locally tested only; Stage 2 (`storage`) complete, ready for Stage 3 (`replication`).
+- **Next task**: Loop 4 (Student-authored core) — Explain placement & distinct receipt invariants, provide scripted-peer tests, and wait for student implementation.
 
 ## Loop 2 · 2026-12-24 · Phase 2 (Foundations — Durable local storage)
 
