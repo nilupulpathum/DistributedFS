@@ -17,3 +17,15 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 - **Q3**: Why is `test_put_repeated_identical_blob_is_idempotent` essential for retry safety in DistributedFS when a network timeout or lost `StorageAck` occurs?
   - **Student answer**: Because a network failure may cause the same upload request to be sent again. Idempotency ensures that the file is not stored twice and the system returns success again.
   - **Agent feedback**: Accurate. Re-issuing the matching `StorageAck` on retry lets the leader collect the 2-receipt threshold without creating duplicate objects (`count == 1`).
+
+## Loop 2 · Atomic durable local storage (`src/distributedfs/storage/store.py`)
+
+- **Q1**: Why does `_write_atomic_sync` write to a `.tmp` file, call `os.fsync()`, and then `os.replace()` instead of writing directly to `{request_id}-{sha256}.bin`?
+  - **Student answer**: Writes data to `.tmp` first to avoid saving incomplete data as a final file; `os.fsync()` ensures data is saved to disk; `os.replace()` atomically moves the completed temporary file to the final `.bin` filename, preventing corrupted or incomplete files on crash.
+  - **Agent feedback**: Accurate. On POSIX we also fsync the parent directory so the directory entry rename itself is durable.
+- **Q2**: Why does `LocalStorage.put` use both a per-object `asyncio.Lock` and `asyncio.to_thread(...)`?
+  - **Student answer**: `asyncio.Lock` prevents two concurrent requests from writing the same object at the same time; `asyncio.to_thread()` runs blocking disk operations in another thread so the event loop is not blocked.
+  - **Agent feedback**: Accurate. Different objects can still progress concurrently while same-key writes are serialized.
+- **Q3**: What happens if a storage node crashes while writing `.tmp`, and how does `storage.count(data_dir)` behave after restart?
+  - **Student answer**: The incomplete `.tmp` file may remain in the folder, is ignored after restart, and `storage.count()` counts only `.bin` files so incomplete files are not counted as stored objects.
+  - **Agent feedback**: Accurate. Because `.bin` only appears after `os.replace()`, `count` only reflects complete, verified objects.
