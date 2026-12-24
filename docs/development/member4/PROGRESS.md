@@ -1,6 +1,21 @@
 # Member 4 · Progress
 
-Branch `member4`. Phase 1 approved; Loop 1 completed locally (pending commit/push). Next increment — Loop 2: Implement `storage.build`, `storage.count`, and atomic durable `Storage.put`.
+Branch `member4`. Phase 2 (Foundations): Loop 1 (`5292eff`, pushed to `origin/member4`) and Loop 2 completed locally. Next increment — Loop 3: Verify `Storage.fetch` missing/corrupt fault paths with explicit tests.
+
+## Loop 2 · 2026-12-24 · Phase 2 (Foundations — Durable local storage)
+
+- **Previous loop commit & push**: `5292eff test(storage): specify put and fetch validation fixtures` — pushed to `origin/member4` (`7b6dfda..5292eff`).
+- **Requirement**: F1, D4, N1 (atomic durable local writes, fail-closed validation, non-blocking disk I/O, idempotent retry).
+- **Acceptance test**: `tests/storage/test_storage.py` (all 9 storage tests + 16 contract tests pass).
+- **Files**: `src/distributedfs/storage/store.py` (created), `src/distributedfs/storage/__init__.py` (updated), `docs/development/member4/{PLAN,PROGRESS,VIVA_NOTES}.md` (updated).
+- **Student contribution**: Answered all 3 viva questions explaining `.tmp` + `os.fsync` + `os.replace`, `asyncio.Lock` + `asyncio.to_thread`, and `.tmp` crash-recovery behavior with `storage.count`.
+- **Design decision**: Used `objects/{request_id}-{sha256}.bin` with per-object `asyncio.Lock`, `asyncio.to_thread` offloading, temp-file `fsync` + `os.replace`, and POSIX directory `fsync`.
+- **Commands & results** (Docker `metadata-1`):
+  - `docker compose run --rm --no-deps metadata-1 ruff check src/distributedfs/storage tests/storage` → `All checks passed!`
+  - `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"` → `25 passed in 0.43s`.
+- **Mocked / local dependencies**: `tmp_path` volumes; no HTTP transport or metadata nodes yet.
+- **Integration owner / status**: Locally tested only; M3 will consume `storage.build` and `storage.count`.
+- **Next task**: Loop 3 — Add explicit `Storage.fetch` fault tests (missing key → `missing`, disk corruption/size mismatch → `corrupt`) and verify error paths.
 
 ## Loop 1 · 2026-12-22 · Phase 2 (Foundations — Test-first spec)
 

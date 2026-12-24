@@ -2,13 +2,13 @@
 
 Branch `member4`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Next increment** — Loop 2: Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` in `src/distributedfs/storage/`.
+**Next increment** — Loop 3: Add verified `Storage.fetch` fault tests (missing object -> `missing`, on-disk corruption/size mismatch -> `corrupt`) and verify full `fetch` error paths.
 
 | Loop | Stage | Area | Objective | Dependency | Test and exit condition | Status |
 |---|---|---|---|---|---|---|
 | 1 | 1 | `tests/storage/` | Specify valid, corrupt, boundary (0 B / 64 KiB), and repeated put fixtures | Temporary volume | 9 failing spec tests (`test_storage.py`) + 16 contract tests pass; Ruff clean | Done |
-| 2 | 2 | `src/distributedfs/storage/` | Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` | `Blob`, `StorageAck` | Put tests pass; no positive ack for invalid content; identical retry safe | Next |
-| 3 | 2 | `src/distributedfs/storage/` | Implement verified `Storage.fetch` with missing/corrupt detection | `FileKey`, `Blob` | Fetch returns verified `Blob`; missing/tampered bytes raise `OperationError` | Pending |
+| 2 | 2 | `src/distributedfs/storage/` | Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` | `Blob`, `StorageAck` | 25 tests pass (`test_storage.py` + contracts); no positive ack for invalid content; identical retry safe | Done |
+| 3 | 2 | `src/distributedfs/storage/`, `tests/storage/` | Verify `Storage.fetch` missing/corrupt detection with explicit fault tests | `FileKey`, `Blob` | Fetch returns verified `Blob`; missing/tampered bytes raise `OperationError(missing/corrupt)` | Next |
 | 4 | 3 | `src/distributedfs/replication/` | Student implements placement and distinct receipt checks | Scripted peers | Duplicate/wrong receipt rejected; `< 2` valid stores -> `insufficient_replicas` | Pending |
 | 5 | 4 | `src/distributedfs/replication/` | Coordinate `Files.create`, retries, and conflict mapping | Fake `Consensus` | Only `created` yields success; `name_conflict`/`id_reused` -> 409; orphan hidden | Pending |
 | 6 | 5 | `src/distributedfs/replication/` | Add `Files.list_files` and verified `Files.download` fallback | Frozen `Catalog` | Corrupt first copy skipped; all bad fail visibly | Pending |
