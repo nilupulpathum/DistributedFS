@@ -160,6 +160,17 @@ cover no-ops, conflicts, retries, restart and ordering. Local checks passed.
 
 Intended commit — `feat(metadata): apply ordered entries with a durable result ledger`
 
+## Task 13b · Restart replay
+
+[replay_committed](../../../src/distributedfs/consensus/replay.py) applies log
+entries in order until the applied index meets the durable commit index,
+resuming after restart without reapplying. It never applies the uncommitted
+tail and fails closed on inconsistency. [Tests](../../../tests/consensus/test_replay.py)
+cover ordering, restart resume, ledger survival and missing entries. Local
+checks passed.
+
+Intended commit — `feat(consensus): replay committed log entries on restart`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -183,6 +194,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover replaying committed log entries on restart.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the current-term gate and a fresh read round.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

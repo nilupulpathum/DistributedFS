@@ -612,6 +612,51 @@ result to HTTP. Consensus delivers only committed entries in order. M3's runtime
 will drive replay. M1 returns the catalog through `GET /files` after a read
 barrier.
 
+### Task 13b · Restart replay
+
+**1. Why replay only up to the commit index?**
+
+An entry above the commit index is stored but not yet known to be on a majority.
+A future leader may legitimately overwrite it. Applying it could expose a file
+that later disappears, breaking an acknowledged result. The commit index is the
+durable proof that a majority holds the prefix, so replay stops there.
+
+**2. Why resume from the applied index instead of replaying everything?**
+
+Each apply commits the file effect, ledger row and applied index in one
+transaction (Task 13a). After a crash, the applied index says exactly what took
+effect. Replaying from the beginning would fail the next-index check and could
+otherwise duplicate effects. Resuming gives the same visible result with no
+entry applied twice.
+
+**3. Why fail closed if applied is ahead of committed or an entry is missing?**
+
+That state cannot arise from correct Raft operation: entries were applied only
+after commitment. It means the wrong volume, corruption or a bug. Serving the
+catalog anyway could expose uncommitted or missing data. Raising stops the
+runtime from answering reads until recovery can rejoin and verify the node.
+
+**Walkthrough** — [replay.py](../../../src/distributedfs/consensus/replay.py)
+loops: read both durable indexes, raise if applied has passed committed, stop
+when equal, fetch the next log entry, apply it, count it. The state machine
+itself rejects any index other than the next one, so the driver cannot skip or
+repeat. The returned count is diagnostic for the runtime and tests.
+
+**Real-world example** — A leader commits a create for `a.txt` at index 7 and
+crashes before applying it. On restart, replay applies index 7 once; the
+uncommitted index 8 is ignored and may later be overwritten by a new leader.
+
+**What the tests do and do not prove** — [Replay tests](../../../tests/consensus/test_replay.py)
+use two real temporary SQLite databases and cover empty logs, ordering, the
+uncommitted tail, idempotent second replay, restart resume, ledger survival
+for retries, and both fail-closed cases. They do not simulate process death
+mid-replay or a live runtime driving commit progress.
+
+**Connection to other members** — M3's runtime calls replay at startup and after
+each commit advance, before serving reads or writes. The read barrier (next
+task) waits until applied reaches the captured commit index. M4's uploads become
+visible only through this path.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -631,6 +676,7 @@ barrier.
 | Task 12a · Leader replication state | Pending | | |
 | Task 12b · Majority commitment | Pending | | |
 | Task 13a · Metadata state machine | Pending | | |
+| Task 13b · Restart replay | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -671,6 +717,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why decide by log order instead of timestamps or arrival time?
 2. Why keep a result ledger keyed by request ID?
 3. Why update the applied index in the same transaction as the file and ledger?
+
+**Task 13b**
+
+1. Why replay only up to the commit index?
+2. Why resume from the applied index instead of replaying everything?
+3. Why fail closed if applied is ahead of committed or an entry is missing?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

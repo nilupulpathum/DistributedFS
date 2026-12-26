@@ -1,8 +1,35 @@
 # Member 2 · Progress
 
-Branch `member2` at `9ff8723`. Tasks 1–12b are on `origin/member2`. Task 13a
+Branch `member2` at `176c2b4`. Tasks 1–13a are on `origin/member2`. Task 13b
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-26 · Task 13b · Restart replay (A03, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/replay.py` and `tests/consensus/test_replay.py`.
+The first run failed collection because the module did not exist. No shared
+contract changed.
+
+`replay_committed` runs both stores on the caller's worker. It reads the
+applied and commit indexes each step, applies the next durable entry, and stops
+when they meet. The uncommitted tail is never applied. Because each state
+machine apply commits atomically, a restart resumes at the last applied index
+with no effect repeated. An applied index ahead of the commit index, or a
+missing committed entry, raises instead of serving a catalog the log cannot
+back. The return value counts entries applied in this call.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replay.py` — 8 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 194 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no read barrier, submit path, periodic run loop, live HTTP or Docker
+run yet. A crash during replay is covered by construction (resume from the
+applied index) rather than simulated process death. M3's runtime must call
+replay at startup and whenever the commit index advances. Next is the
+current-term gate and a fresh read round.
 
 ## 2026-12-22 · Task 13a · Metadata state machine (A03, A06, D2, P2)
 
