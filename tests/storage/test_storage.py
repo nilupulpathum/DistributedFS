@@ -127,3 +127,72 @@ async def test_put_repeated_identical_blob_is_idempotent(tmp_path: Path) -> None
     assert first_ack.node == "storage-3"
     assert storage.count(tmp_path) == 1
     assert await store.fetch(key_for(blob)) == blob
+
+
+@pytest.mark.asyncio
+async def test_fetch_missing_key_raises_missing(tmp_path: Path) -> None:
+    store = storage.build(node="storage-1", data_dir=tmp_path)
+    missing_key = FileKey(request_id=REQ_ID_1, sha256=hashlib.sha256(b"absent").hexdigest(), size=6)
+
+    with pytest.raises(OperationError) as exc_info:
+        await store.fetch(missing_key)
+
+    assert exc_info.value.error.code == "missing"
+
+
+@pytest.mark.asyncio
+async def test_fetch_corrupt_disk_bytes_raises_corrupt(tmp_path: Path) -> None:
+    store = storage.build(node="storage-1", data_dir=tmp_path)
+    blob = make_blob(b"verified content", request_id=REQ_ID_1)
+    await store.put(blob)
+
+    stored_path = tmp_path / "objects" / f"{blob.request_id}-{blob.sha256}.bin"
+    stored_path.write_bytes(b"corrupt! content")
+
+    with pytest.raises(OperationError) as exc_info:
+        await store.fetch(key_for(blob))
+
+    assert exc_info.value.error.code == "corrupt"
+
+
+@pytest.mark.asyncio
+async def test_fetch_truncated_disk_bytes_raises_corrupt(tmp_path: Path) -> None:
+    store = storage.build(node="storage-2", data_dir=tmp_path)
+    blob = make_blob(b"full payload bytes", request_id=REQ_ID_2)
+    await store.put(blob)
+
+    stored_path = tmp_path / "objects" / f"{blob.request_id}-{blob.sha256}.bin"
+    stored_path.write_bytes(b"full")
+
+    with pytest.raises(OperationError) as exc_info:
+        await store.fetch(key_for(blob))
+
+    assert exc_info.value.error.code == "corrupt"
+
+
+@pytest.mark.asyncio
+async def test_fetch_size_mismatch_in_key_raises_corrupt(tmp_path: Path) -> None:
+    store = storage.build(node="storage-2", data_dir=tmp_path)
+    blob = make_blob(b"exact bytes", request_id=REQ_ID_2)
+    await store.put(blob)
+
+    wrong_size_key = FileKey(request_id=blob.request_id, sha256=blob.sha256, size=blob.size + 1)
+    with pytest.raises(OperationError) as exc_info:
+        await store.fetch(wrong_size_key)
+
+    assert exc_info.value.error.code == "corrupt"
+
+
+@pytest.mark.asyncio
+async def test_put_retry_detects_corrupt_existing_object(tmp_path: Path) -> None:
+    store = storage.build(node="storage-3", data_dir=tmp_path)
+    blob = make_blob(b"original bytes", request_id=REQ_ID_3)
+    await store.put(blob)
+
+    stored_path = tmp_path / "objects" / f"{blob.request_id}-{blob.sha256}.bin"
+    stored_path.write_bytes(b"tampered bytes")
+
+    with pytest.raises(OperationError) as exc_info:
+        await store.put(blob)
+
+    assert exc_info.value.error.code == "corrupt"
