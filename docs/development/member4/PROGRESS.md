@@ -1,6 +1,21 @@
 # Member 4 · Progress
 
-Branch `member4`. Phase 2 (Foundations): Loops 1–2 pushed to `origin/member4`; Loop 3 completed locally. Next increment — Loop 4 (Student-authored core): Placement and distinct receipt verification in `src/distributedfs/replication/`.
+Branch `member4`. Phase 3 (Core): Loops 1–3 pushed to `origin/member4`; Loop 4 completed locally. Next increment — Loop 5: Coordinate `Files.create`, validation, retries, and conflict mapping in `src/distributedfs/replication/`.
+
+## Loop 4 · 2026-12-26 · Phase 3 (Core — Student-authored placement & receipt checks)
+
+- **Previous loop commit & push**: `a44deb7 test(storage): verify fetch missing and corrupt fault paths` — pushed to `origin/member4` (`b6960f7..a44deb7`).
+- **Requirement**: D4, A05 (fan out to all 3 stores, verify distinct receipts, require >= 2 before metadata proposal).
+- **Acceptance test**: `tests/replication/test_placement.py` (7 tests: 3/3 valid, 2/3 valid, 1/3 -> `insufficient_replicas`, wrong/duplicate `ack.node`, mismatched `request_id`/`sha256`/`size`; 37 total tests pass).
+- **Files**: `src/distributedfs/replication/placement.py` (student-authored core), `tests/replication/test_placement.py` (created), `docs/development/member4/{PLAN,PROGRESS,VIVA_NOTES}.md` (updated).
+- **Student contribution**: Authored `stage_blob` in `src/distributedfs/replication/placement.py` (parallel `transport.post` fan-out, per-store `OperationError` isolation, `ack.node == peer` + key/size/digest verification, deduplicated `>= 2` threshold) and answered all 3 viva questions.
+- **Design decision**: Target all 3 stores concurrently via `asyncio.gather` and return `tuple(sorted(valid_nodes))` for deterministic `CreateFileCommand.replicas`.
+- **Commands & results** (Docker `metadata-1`):
+  - `docker compose run --rm --no-deps metadata-1 ruff check src/distributedfs/replication tests/replication` → `All checks passed!`
+  - `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/storage tests/replication tests/integration/replication -m "not cluster"` → `37 passed in 0.33s`.
+- **Mocked / local dependencies**: `ScriptedTransport` double; no real `Transport` (M3) or `Consensus` (M2) yet.
+- **Integration owner / status**: Locally tested only; M3 provides `Transport.post`, M2 consumes `CreateFileCommand` via `Consensus.submit`.
+- **Next task**: Loop 5 — Coordinate `Files.create`, validation, retries, and conflict mapping against fake `Consensus`.
 
 ## Loop 3 · 2026-12-24 · Phase 2 (Foundations — Verified `Storage.fetch` fault paths)
 
