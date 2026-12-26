@@ -657,6 +657,58 @@ each commit advance, before serving reads or writes. The read barrier (next
 task) waits until applied reaches the captured commit index. M4's uploads become
 visible only through this path.
 
+### Task 14 · Fresh leader reads
+
+**1. Why must a leader commit a current-term entry before serving reads?**
+
+Winning an election proves a majority voted, but the new leader's commit index
+may still point at an entry from an older term. Another candidate could have won
+a later election without that read's data being established beyond doubt. Once
+an entry from the leader's own term is committed, that commitment required a
+majority match in this term, which proves the leader is established and its
+prefix is the committed history. Reads before that point are refused.
+
+**2. Why confirm leadership with a fresh round for every read?**
+
+A leader can be partitioned after election and never learn it was replaced.
+Cached heartbeat success would let it serve stale data. A new round started
+after the read begins asks a majority, in this term, right now. That majority
+overlaps any majority that elected a newer leader, so both cannot confirm at
+once. The round's replies are bound to this term and this call; earlier rounds
+never count.
+
+**3. Why apply through commit before returning the catalog?**
+
+The catalog comes from the state machine, which may lag the log's commit index
+after a restart or a new commit. Returning it early could miss a committed file
+or show a name whose creation is not yet durable in the applied view. Replay in
+`_finish` brings applied up to commit on the same worker, then snapshots, so
+the answer is one consistent point.
+
+**Walkthrough** — In [reads.py](../../../src/distributedfs/consensus/reads.py),
+`_begin` runs on the SQLite worker: leadership check, then `term_at(commit) ==
+term` gate. `HeartbeatSender.send` runs the AppendEntries round and discards
+its replies if leadership was lost. The reader rechecks leadership, counts the
+leader once plus distinct acknowledgement peers against `n//2 + 1`, and only
+then replays and snapshots in `_finish`, which rechecks leadership again. Codes
+follow the contract: `not_leader` with a hint, or `no_quorum`.
+
+**Real-world example** — An old leader is cut off from the majority but keeps
+serving local reads. A client lists files and misses a file created by the new
+majority leader. The fresh round fails for the isolated leader, so it returns
+`no_quorum` instead of stale data.
+
+**What the tests do and do not prove** — [Read tests](../../../tests/consensus/test_reads.py)
+use real SQLite and scripted transport replies for the gate, follower refusal,
+isolated and refusing quorums, leader-plus-one majority, a five-voter threshold,
+rival and higher-term step-down mid-round, and a second read over a new commit.
+They do not prove live HTTP, real partitions or the runtime's total timeout.
+
+**Connection to other members** — M4 calls `consensus.read()` for list and
+download and maps errors to HTTP 503. M3 supplies the trace ID, transport and
+client bounds. M1's CLI receives the catalog. The submit path (next) uses the
+same worker capture-and-recheck pattern.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -677,6 +729,7 @@ visible only through this path.
 | Task 12b · Majority commitment | Pending | | |
 | Task 13a · Metadata state machine | Pending | | |
 | Task 13b · Restart replay | Pending | | |
+| Task 14 · Fresh leader reads | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -723,6 +776,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why replay only up to the commit index?
 2. Why resume from the applied index instead of replaying everything?
 3. Why fail closed if applied is ahead of committed or an entry is missing?
+
+**Task 14**
+
+1. Why must a leader commit a current-term entry before serving reads?
+2. Why confirm leadership with a fresh round for every read?
+3. Why apply through commit before returning the catalog?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

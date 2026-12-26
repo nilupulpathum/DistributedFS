@@ -1,8 +1,37 @@
 # Member 2 · Progress
 
-Branch `member2` at `176c2b4`. Tasks 1–13a are on `origin/member2`. Task 13b
-passed local checks and waits for review. Viva notes are written per task;
-practice waits until all tasks are done.
+Branch `member2` at `e812063` (dev merged). Tasks 1–13b are on
+`origin/member2`. Task 14 passed local checks and waits for review. Viva notes
+are written per task; practice waits until all tasks are done.
+
+## 2026-12-26 · Task 14 · Fresh leader reads (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/reads.py` and `tests/consensus/test_reads.py`.
+The first run failed collection because the module did not exist. The fixture
+then appended a term-3 entry before the election that creates term 3; fixing
+the harness to append the current-term entry after promotion made all tests
+pass. No shared contract changed.
+
+`LeaderReader.read` captures the term and commit index on the worker and
+refuses unless this node leads that term and the committed entry belongs to
+it. It then runs one fresh heartbeat round for this request through
+`HeartbeatSender`. Leadership is rechecked after the round, acknowledgements
+count distinct peers plus the leader against the fixed majority, and only then
+does the reader replay through commit and snapshot the catalog. A follower
+gets `not_leader` with a hint, a loss of leadership during the round gets
+`not_leader`, and an insufficient round gets `no_quorum`.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_reads.py` — 10 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 204 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no submit path, run loop, factory or progress snapshot yet, and no
+live HTTP or Docker run. The runtime must bind the client timeout around the
+whole read; each worker phase is separately bounded by the RPC timeout. Next is
+the leader submit path.
 
 ## 2026-12-26 · Task 13b · Restart replay (A03, D2)
 

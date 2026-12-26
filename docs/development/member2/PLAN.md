@@ -171,6 +171,17 @@ checks passed.
 
 Intended commit — `feat(consensus): replay committed log entries on restart`
 
+## Task 14 · Fresh leader reads
+
+[LeaderReader](../../../src/distributedfs/consensus/reads.py) serves a read only
+when this leader has committed a current-term entry, confirms a fresh majority
+for this request, and applies through commit before returning the catalog.
+[Tests](../../../tests/consensus/test_reads.py) cover the gate, quorum thresholds
+for three and five voters, step-down mid-round and fresh second reads. Local
+checks passed.
+
+Intended commit — `feat(consensus): serve reads only after a fresh majority round`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -194,6 +205,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the current-term gate and a fresh read round.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the leader submit path: append, replicate, commit and apply.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
