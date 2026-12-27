@@ -709,6 +709,58 @@ download and maps errors to HTTP 503. M3 supplies the trace ID, transport and
 client bounds. M1's CLI receives the catalog. The submit path (next) uses the
 same worker capture-and-recheck pattern.
 
+### Task 15 · Leader submit path
+
+**1. Why resolve a submit only after committed application?**
+
+Appending locally proves nothing about durability on other voters, and
+replicating proves storage but not yet the agreed outcome. The state machine
+assigns the winner during application: the same name gets different results
+depending on log order. Returning the ledger result after replay guarantees
+the client sees exactly the outcome every replica will compute. Resolving
+earlier could acknowledge a command a future leader overwrites.
+
+**2. Why does a timed-out submit retry safely with a duplicate entry?**
+
+The entry is durable in the leader's log even when the reply is lost. A retry
+appends a second entry with the same request ID, and application of that entry
+finds the ledger record from the first. `result_for` then returns the original
+result, including its original file index. The duplicate advances the log but
+creates no second visible effect.
+
+**3. Why serialize submissions and make leadership start idempotent?**
+
+Concurrent appends could interleave indexes and replication rounds. One lock
+gives each submit a single append-replicate-apply sequence with distinct
+indexes. Starting leadership appends the current-term no-op and seeds peer
+indexes; repeating that in the same term would reset known matches and could
+duplicate the no-op. Idempotence per term keeps progress while remaining safe
+if the runtime and submitter both start the leadership.
+
+**Walkthrough** — In [submissions.py](../../../src/distributedfs/consensus/submissions.py),
+`submit` holds the lock, calls `become_leader`, appends on the worker, runs one
+replication round, then `_finish` rechecks leadership, requires commit at or
+past the entry, replays, and reads `result_for(command)`. Errors map to the
+contract: `not_leader` with hint, `no_quorum` when the entry is durable but not
+committed, `unavailable` if a committed command somehow has no ledger record.
+
+**Real-world example** — A client uploads `report.pdf`, the leader commits it,
+but the reply is lost in a partition. The client retries the same upload ID.
+The duplicate entry applies to the existing ledger record and returns the
+original `created` result with the first index, so no second file appears.
+
+**What the tests do and do not prove** — [Submission tests](../../../tests/consensus/test_submission.py)
+use real SQLite, a real replicator and scripted transport replies. They cover
+creation with its no-op, explicit leadership start, follower refusal, missing
+quorum leaving nothing applied, retry returning the original index, name
+conflict, reused ID, rival and higher-term aborts, and concurrent submits. They
+do not prove M4's receipt check, a live cluster, or the runtime timeout path.
+
+**Connection to other members** — M4 verifies two storage receipts, then calls
+`consensus.submit`, mapping `created` to 200 and `name_conflict`/`id_reused` to
+409. M3 supplies transport, trace IDs and the client bound. M1 sees only the
+final `ApplyResult` through the CLI.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -730,6 +782,7 @@ same worker capture-and-recheck pattern.
 | Task 13a · Metadata state machine | Pending | | |
 | Task 13b · Restart replay | Pending | | |
 | Task 14 · Fresh leader reads | Pending | | |
+| Task 15 · Leader submit path | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -782,6 +835,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why must a leader commit a current-term entry before serving reads?
 2. Why confirm leadership with a fresh round for every read?
 3. Why apply through commit before returning the catalog?
+
+**Task 15**
+
+1. Why resolve a submit only after committed application?
+2. Why does a timed-out submit retry safely with a duplicate entry?
+3. Why serialize submissions and make leadership start idempotent?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

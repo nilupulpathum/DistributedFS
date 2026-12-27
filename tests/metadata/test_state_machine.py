@@ -147,6 +147,19 @@ def test_restart_restores_files_and_ledger(tmp_path: Path) -> None:
         assert reopened.apply(entry(5, conflicted)).outcome == "name_conflict"
 
 
+def test_result_for_returns_the_recorded_outcome(machine: MetadataStateMachine) -> None:
+    created = command(1, "a.txt")
+    conflicted = command(2, "a.txt")
+    first = machine.apply(entry(1, created))
+    machine.apply(entry(2, conflicted))
+    assert machine.result_for(created) == first
+    outcome = machine.result_for(conflicted)
+    assert outcome is not None and outcome.outcome == "name_conflict"
+    changed = machine.result_for(command(1, "b.txt"))
+    assert changed is not None and changed.outcome == "id_reused"
+    assert machine.result_for(command(99, "z.txt")) is None
+
+
 def test_missing_metadata_fails_closed(machine: MetadataStateMachine, tmp_path: Path) -> None:
     path = tmp_path / "metadata.sqlite"
     machine.close()

@@ -1,8 +1,37 @@
 # Member 2 · Progress
 
-Branch `member2` at `e812063` (dev merged). Tasks 1–13b are on
-`origin/member2`. Task 14 passed local checks and waits for review. Viva notes
-are written per task; practice waits until all tasks are done.
+Branch `member2` at `f9466af`. Tasks 1–14 are on `origin/member2`. Task 15
+passed local checks and waits for review. Viva notes are written per task;
+practice waits until all tasks are done.
+
+## 2026-12-27 · Task 15 · Leader submit path (A03, A06, D2, P2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/submissions.py` and
+`tests/consensus/test_submission.py`, made `become_leader` idempotent within a
+term in `replication.py`, and added `result_for` to the state machine with one
+test. The first run failed collection because the submissions module did not
+exist. No shared contract changed.
+
+`LeaderSubmitter` serializes submissions on one lock. Each submit starts the
+leadership if needed, appends the command durably on the worker, replicates
+until the round ends, then replays through commit and returns the ledger
+outcome for the request ID. A follower or a mid-write step-down resolves
+nothing and raises `not_leader`; a majority shortfall raises `no_quorum` while
+the entry remains durable for a later retry. A retry appends a duplicate entry
+whose application returns the first outcome, so the client still sees the
+original creation index.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_submission.py tests/metadata/test_state_machine.py tests/consensus/test_replication.py` — 39 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 215 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+Receipt verification stays with M4 before submit, and there is no factory,
+run loop, progress snapshot, live HTTP or Docker run yet. The runtime must
+bound the whole submit by the client timeout and supply a stable trace ID.
+Next is Stage 6: factory, run loop and progress.
 
 ## 2026-12-26 · Task 14 · Fresh leader reads (A03, A06, D2)
 

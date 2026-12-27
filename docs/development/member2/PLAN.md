@@ -182,6 +182,18 @@ checks passed.
 
 Intended commit — `feat(consensus): serve reads only after a fresh majority round`
 
+## Task 15 · Leader submit path
+
+[LeaderSubmitter](../../../src/distributedfs/consensus/submissions.py) appends
+one command entry, replicates it through [LeaderReplicator](../../../src/distributedfs/consensus/replication.py),
+commits by majority, applies through the state machine and returns the ledger
+result. `become_leader` is idempotent within a term and the state machine gained
+`result_for`. [Tests](../../../tests/consensus/test_submission.py) cover creation,
+quorum loss and retry, conflicts, reused IDs, step-down and concurrency. Local
+checks passed.
+
+Intended commit — `feat(consensus): submit commands through replication and application`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -205,6 +217,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the leader submit path: append, replicate, commit and apply.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the service factory, run loop and progress snapshot.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

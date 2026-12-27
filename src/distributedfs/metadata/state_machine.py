@@ -75,6 +75,10 @@ class MetadataStateMachine:
             )
             return result
 
+    def result_for(self, command: CreateFileCommand) -> ApplyResult | None:
+        """Return the ledger outcome for a request ID already applied."""
+        return self._saved_result(command)
+
     def snapshot(self) -> Catalog:
         """Return the applied index and files sorted by filename."""
         rows = self._db.execute(

@@ -95,6 +95,9 @@ class LeaderReplicator:
         if self._terms.role != "leader":
             return False
         term = self._terms.state.current_term
+        if term == self._term:
+            # Already started for this leadership; keep peer progress.
+            return True
         last = self._log.last_index()
         self._next = {peer: last + 1 for peer in self._peers}
         self._match = {peer: 0 for peer in self._peers}
