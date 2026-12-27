@@ -57,6 +57,7 @@ class ConsensusService:
         self._transport = transport
         self._timeout = config.rpc_ms / 1000
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="raft-voter")
+        self._store: RaftPersistence
         self._terms: TermTracker
         self._log: RaftLog
         self._machine: MetadataStateMachine
@@ -71,8 +72,9 @@ class ConsensusService:
 
     def _construct(self) -> Progress:
         self._data_dir.mkdir(parents=True, exist_ok=True)
-        store = RaftPersistence(self._data_dir / "voter.sqlite")
-        store.initialize()
+        self._store = RaftPersistence(self._data_dir / "voter.sqlite")
+        self._store.initialize()
+        store = self._store
         self._log = RaftLog(self._data_dir / "raft.sqlite")
         self._log.initialize()
         self._machine = MetadataStateMachine(self._data_dir / "metadata.sqlite")
@@ -183,6 +185,11 @@ class ConsensusService:
         await self._on_worker(partial(replay_committed, self._log, self._machine))
         await self._refresh()
 
+    def _close_stores(self) -> None:
+        self._store.close()
+        self._log.close()
+        self._machine.close()
+
     async def run(self) -> None:
         """Drive elections, replication and replay until cancelled."""
         try:
@@ -194,6 +201,10 @@ class ConsensusService:
                     pass
                 await asyncio.sleep(self._config.heartbeat_ms / 1000)
         finally:
+            try:
+                self._worker.submit(self._close_stores).result()
+            except (RuntimeError, OSError, sqlite3.Error):
+                pass
             self._worker.shutdown(wait=False)
 
 

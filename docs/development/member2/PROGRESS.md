@@ -1,8 +1,40 @@
 # Member 2 · Progress
 
-Branch `member2` at `7d12737`. Tasks 1–15 are on `origin/member2`. Task 16
+Branch `member2` at `ac99197`. Tasks 1–16 are on `origin/member2`. Task 17
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-27 · Task 17 · Integrated three-voter E1/E2 (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`tests/integration/consensus/test_cluster.py` and fixed a shutdown leak in
+`service.py`. The first runs exposed two harness problems and one real timing
+lesson. An async fixture needed `pytest_asyncio.fixture`. With 50–60 ms
+election timeouts the cluster churned (terms past 100 in diagnostics) because
+cycle latency ate the margin; heartbeat 25 ms with 200–300 ms elections is
+stable and closer to production ratios. Client submits in the harness retry
+the same request ID through the highest-term leader, matching the submit
+contract. The service now closes its three stores on the worker when `run()`
+is cancelled.
+
+The cluster builds all three services from `consensus.build`, routes their
+vote/append calls to each other through a partitionable in-process transport,
+and proves: one settled leader; a created file applied on every voter; the
+leader crashing (loop stopped, node partitioned) and a higher-term leader
+electing, reading the file and committing a second one; the crashed node
+restarting on the same data directory and reaching the same commit/applied
+indexes as a follower; and, in the second scenario, an isolated old leader
+answering `no_quorum` to reads, then `not_leader` after healing steps it down.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/integration/consensus/test_cluster.py` — 2 passed, repeated three times with the same result.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 224 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+This is integrated-level evidence in one process, not evaluated evidence:
+envelope sender checks, real HTTP, Docker faults and the five-voter profile
+remain with the later cluster work. Next is the five-voter check.
 
 ## 2026-12-27 · Task 16 · Service factory, run loop and progress (A03, D2)
 

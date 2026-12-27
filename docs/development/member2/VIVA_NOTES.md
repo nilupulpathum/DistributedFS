@@ -811,6 +811,59 @@ lifecycle, registers `vote`/`append`/`submit`/`read` routes, and reads
 `progress()` for `/status`. M4's `Files` gets the `Consensus` view. Until M3's
 trace helper exists, the service falls back to fresh UUIDs per operation.
 
+### Task 17 · Integrated three-voter E1/E2
+
+**1. Why is an in-process transport enough evidence here, and what does it not prove?**
+
+Every service, handler, store and election/replication path is the real code;
+only the network hop is replaced by direct delivery with partition control.
+That proves the components compose. It does not prove M3's envelope sender
+checks, HTTP serialization, Docker networking or scripted faults, so this is
+integrated evidence, not the final evaluated E1/E2 trial.
+
+**2. Why does the isolated old leader answer `no_quorum` instead of its last catalog?**
+
+Its local catalog is stale but internally consistent. The read barrier refuses
+to trust leadership without a fresh majority round in its term, and the
+partition makes that round fail. Returning the cached catalog would break
+linearizability when the majority side has moved on. After healing it learns
+the higher term, steps down and answers `not_leader` with the new hint.
+
+**3. Why does the acknowledged file survive the leader's crash?**
+
+Commit required a majority to store the entry before the client was answered.
+Any future leader must be elected by a majority, and that majority intersects
+the commit majority in a voter holding the entry — plus freshness rules stop a
+stale candidate winning. The restarted node then receives the missing prefix
+from the new leader and applies to the same commit index.
+
+**Walkthrough** — The [cluster harness](../../../tests/integration/consensus/test_cluster.py)
+builds three services from `build`, routes `request-vote` and `append-entries`
+posts to the target service, and blocks directed pairs for partitions. Scenario
+one settles a leader, submits `a.txt`, crashes and partitions it, elects a
+replacement in a higher term, reads `a.txt`, submits `b.txt`, then rebuilds the
+crashed node on its old data directory and waits for matching applied indexes.
+Scenario two partitions a live leader away and shows its read failing with
+`no_quorum`, then `not_leader` once healed. Client submits retry the same
+request ID through the highest-term leader, as the contract intends. The
+diagnostic phase also found that 50 ms election timeouts churn under cycle
+latency; the harness uses heartbeat 25 ms and elections of 200–300 ms.
+
+**Real-world example** — Start three etcd-like members, write a key, kill the
+leader, and a new leader serves the key; the restarted member catches up. Cut
+the old leader off and its reads must fail rather than serve the old value.
+
+**What the tests do and do not prove** — The two scenarios ran repeatedly
+(three consecutive passes) in about two seconds each. They prove election
+uniqueness at settlement, durable acknowledgement survival, catch-up after
+restart, and stale-leader read refusal across real services. They do not prove
+five-voter behaviour, Docker partitions, power loss or M3 HTTP integration.
+
+**Connection to other members** — M3 replaces `LocalTransport` with its HTTP
+transport, envelope checks and fault injection for the evaluated E1/E2 trials.
+M4's files ride on these commits. M1's measurements use the same scenarios under
+Docker scripts in the final evaluation.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -834,6 +887,7 @@ trace helper exists, the service falls back to fresh UUIDs per operation.
 | Task 14 · Fresh leader reads | Pending | | |
 | Task 15 · Leader submit path | Pending | | |
 | Task 16 · Service factory and run loop | Pending | | |
+| Task 17 · Integrated E1/E2 cluster | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -898,6 +952,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why does every store live on one worker thread?
 2. Why does the synchronous factory build stores on the worker thread?
 3. Why is `progress()` a cached snapshot instead of a fresh database read?
+
+**Task 17**
+
+1. Why is an in-process transport enough evidence here, and what does it not prove?
+2. Why does the isolated old leader answer `no_quorum` instead of its last catalog?
+3. Why does the acknowledged file survive the leader's crash?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

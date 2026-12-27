@@ -205,6 +205,16 @@ service, startup replay and cancellation. Local checks passed.
 
 Intended commit — `feat(consensus): expose the service factory, run loop and progress`
 
+## Task 17 · Integrated three-voter E1/E2
+
+[Cluster tests](../../../tests/integration/consensus/test_cluster.py) run three
+built services delivering vote/append RPCs to each other in process. They show
+one settled leader, a committed write surviving leader crash and replacement, a
+restarted node catching up after healing, and an isolated old leader refusing
+reads. Local checks passed.
+
+Intended commit — `test(consensus): demonstrate leader uniqueness and recovery across three voters`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -228,6 +238,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the integrated three-voter E1/E2 scenario.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the five-voter demonstration-profile cluster check.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).
