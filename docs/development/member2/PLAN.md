@@ -194,6 +194,17 @@ checks passed.
 
 Intended commit — `feat(consensus): submit commands through replication and application`
 
+## Task 16 · Service factory, run loop and progress
+
+[build](../../../src/distributedfs/consensus/service.py) returns
+`(RaftRPC, Consensus, run, progress)`. `ConsensusService` owns every component on
+one SQLite worker, replays at construction, and `run()` drives election polling,
+leader replication and replay until cancelled. [Tests](../../../tests/consensus/test_service.py)
+cover the factory, election to a committed leader, submit/read through the built
+service, startup replay and cancellation. Local checks passed.
+
+Intended commit — `feat(consensus): expose the service factory, run loop and progress`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -217,6 +228,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the service factory, run loop and progress snapshot.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the integrated three-voter E1/E2 scenario.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

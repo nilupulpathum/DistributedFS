@@ -1,8 +1,35 @@
 # Member 2 · Progress
 
-Branch `member2` at `f9466af`. Tasks 1–14 are on `origin/member2`. Task 15
+Branch `member2` at `7d12737`. Tasks 1–15 are on `origin/member2`. Task 16
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-27 · Task 16 · Service factory, run loop and progress (A03, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/service.py` and `tests/consensus/test_service.py`,
+and exported `build` from the consensus package. The first run failed
+collection because `build` did not exist. No shared contract changed.
+
+`build(node, config, data_dir, transport)` constructs every store on the
+service's single worker thread, initializes it, replays committed entries and
+returns `(service, service, run, progress)`. The same object satisfies `RaftRPC`
+and `Consensus`. `run()` polls elections, starts leadership after a win,
+replicates as leader, replays through commit and refreshes the progress cache
+each heartbeat cycle; cancellation shuts the worker down. `progress()` returns
+the cached `(role, term, leader, commit, applied)` synchronously. Submit and
+read trace IDs use M3's `current_trace` when it exists, else a fresh UUID.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_service.py` — 7 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 222 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no multi-service cluster test, live HTTP wiring by M3, Docker run or
+five-voter trial yet. `progress()` is a status snapshot refreshed after
+operations and each cycle, not the read barrier. Next is the integrated
+three-voter E1/E2 scenario.
 
 ## 2026-12-27 · Task 15 · Leader submit path (A03, A06, D2, P2)
 

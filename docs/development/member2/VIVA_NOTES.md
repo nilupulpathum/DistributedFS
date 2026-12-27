@@ -761,6 +761,56 @@ do not prove M4's receipt check, a live cluster, or the runtime timeout path.
 409. M3 supplies transport, trace IDs and the client bound. M1 sees only the
 final `ApplyResult` through the CLI.
 
+### Task 16 · Service factory, run loop and progress
+
+**1. Why does every store live on one worker thread?**
+
+SQLite connections are bound to their creating thread, and Raft state updates
+(term, log, commit, application) must be atomic relative to each other. One
+serialized worker removes interleavings: a vote decision, an append and a
+commit advance can never race. Async components queue bounded work on that
+worker instead of locking around every statement.
+
+**2. Why does the synchronous factory build stores on the worker thread?**
+
+`build` must return ready protocols without network I/O, but the objects have
+to be created where they will be used. The factory submits construction to the
+worker and waits for that local initialization only: create tables, replay
+committed entries, take the first progress snapshot. After that, `run()` is
+the only driver and M3 can register handlers immediately.
+
+**3. Why is `progress()` a cached snapshot instead of a fresh database read?**
+
+The contract's progress function is synchronous and M3 calls it from status
+handling. Reading SQLite would block the event loop and could deadlock if ever
+called from the worker itself. Instead, every async operation and run-loop
+cycle refreshes the cache after durable changes, and `progress()` returns it
+instantly. Authoritative reads still go through the fresh-majority barrier.
+
+**Walkthrough** — In [service.py](../../../src/distributedfs/consensus/service.py),
+`build` returns the service twice (RaftRPC and Consensus views), `run`, and
+`progress`. `_cycle` polls elections on the worker, runs a started election,
+starts leadership and replicates when leader, then replays and refreshes.
+`run` catches `OperationError` per cycle, sleeps one heartbeat interval, and
+shuts the worker down in `finally` on cancellation. Submit and read draw their
+trace ID from M3's `current_trace` when available, else a fresh UUID.
+
+**Real-world example** — M3's runtime builds three services, starts each `run()`
+as a task, and registers routes. `GET /status` calls `progress()` and shows the
+leader, term, commit and applied indexes without touching the database.
+
+**What the tests do and do not prove** — [Service tests](../../../tests/consensus/test_service.py)
+use a scripted transport that grants votes and acknowledges appends. They prove
+the factory shape, unknown-node rejection, election to a committed leader under
+a fast config, submit and read through the returned protocols, startup replay,
+RPC-driven progress, and clean cancellation. They do not prove a multi-node
+cluster, M3's HTTP registration or Docker behaviour.
+
+**Connection to other members** — M3 calls `build`, owns the run task's
+lifecycle, registers `vote`/`append`/`submit`/`read` routes, and reads
+`progress()` for `/status`. M4's `Files` gets the `Consensus` view. Until M3's
+trace helper exists, the service falls back to fresh UUIDs per operation.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -783,6 +833,7 @@ final `ApplyResult` through the CLI.
 | Task 13b · Restart replay | Pending | | |
 | Task 14 · Fresh leader reads | Pending | | |
 | Task 15 · Leader submit path | Pending | | |
+| Task 16 · Service factory and run loop | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -841,6 +892,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why resolve a submit only after committed application?
 2. Why does a timed-out submit retry safely with a duplicate entry?
 3. Why serialize submissions and make leadership start idempotent?
+
+**Task 16**
+
+1. Why does every store live on one worker thread?
+2. Why does the synchronous factory build stores on the worker thread?
+3. Why is `progress()` a cached snapshot instead of a fresh database read?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 
