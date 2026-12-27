@@ -215,6 +215,16 @@ reads. Local checks passed.
 
 Intended commit — `test(consensus): demonstrate leader uniqueness and recovery across three voters`
 
+## Task 18 · Five-voter demonstration check
+
+The [cluster harness](../../../tests/integration/consensus/test_cluster.py) now
+accepts a profile. At five voters it settles a leader, commits on all five,
+isolates the leader and crashes a follower, then elects and commits through
+the remaining three before healing and restarting the crashed voter. Local
+checks passed repeatedly.
+
+Intended commit — `test(consensus): demonstrate five-voter majority and recovery`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -238,6 +248,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover the five-voter demonstration-profile cluster check.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. All six stages are implemented; next cover the final verification pass and then viva preparation.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

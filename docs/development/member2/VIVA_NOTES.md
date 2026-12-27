@@ -864,6 +864,55 @@ transport, envelope checks and fault injection for the evaluated E1/E2 trials.
 M4's files ride on these commits. M1's measurements use the same scenarios under
 Docker scripts in the final evaluation.
 
+### Task 18 · Five-voter demonstration check
+
+**1. Why can three of five voters commit when two are unavailable?**
+
+A majority of five is three. Any two groups of three overlap in at least one
+voter, and that voter supports only one candidate and stores only one history
+per index. So a commit quorum and a later election quorum always share a voter
+that carries the committed entry. Losing two of five is the maximum the
+threshold tolerates; losing three would leave no majority anywhere.
+
+**2. Why must all three remaining voters agree to elect the replacement?**
+
+The denominator is the fixed membership, never the reachable set. The
+candidate still needs three votes including its own, so with only three nodes
+reachable both others must grant. If they split, nobody wins that term and the
+randomized retry elects someone in a later term. Shrinking the denominator to
+reachable peers would let two isolated groups both claim leadership.
+
+**3. Why does the restarted voter catch up instead of needing its old state wiped?**
+
+Its data directory still holds the durable election state, log and applied
+index from before the crash. The new leader probes with `next_index` until the
+prefix matches, then copies the missing entries. The restarted machine resumes
+from its applied index, so nothing is applied twice and nothing committed is
+lost.
+
+**Walkthrough** — The [five-voter scenario](../../../tests/integration/consensus/test_cluster.py)
+settles one leader among five and waits for every voter to apply the first
+create. It then partitions the leader away, stops one follower, and watches
+the remaining three elect a higher-term leader and commit a second create
+through the normal submit retry. The isolated leader's own read returns
+`no_quorum`. Healing plus restarting the crashed node brings it to the
+leader's applied index, and the old leader steps down to follower.
+
+**Real-world example** — A five-member etcd or Consul cluster keeps serving
+writes with two members down and stops being available when a third fails.
+That availability/safety trade-off is why the demonstration profile uses five
+voters rather than three.
+
+**What the tests do and do not prove** — Three consecutive runs of the cluster
+file passed, and the full Member 2 plus contract suite reaches 225 tests. They
+prove five-voter election, commit and recovery through real services in one
+process. They do not prove the Docker five-container deployment, M3's HTTP
+transport or fault scripts, or behaviour under power loss.
+
+**Connection to other members** — M3 runs the demonstration profile in Docker
+and owns the evaluated E1 trial. M4's storage receipts and M1's measurements
+sit on top of these commits. The same factory serves both profiles unchanged.
+
 ## Student rehearsal record
 
 | Topic | My own explanation | Point to revisit | Feedback |
@@ -888,6 +937,7 @@ Docker scripts in the final evaluation.
 | Task 15 · Leader submit path | Pending | | |
 | Task 16 · Service factory and run loop | Pending | | |
 | Task 17 · Integrated E1/E2 cluster | Pending | | |
+| Task 18 · Five-voter majority check | Pending | | |
 
 ## Viva practice queue (deferred)
 
@@ -958,6 +1008,12 @@ Answer each question aloud in your own words before reading the study notes abov
 1. Why is an in-process transport enough evidence here, and what does it not prove?
 2. Why does the isolated old leader answer `no_quorum` instead of its last catalog?
 3. Why does the acknowledged file survive the leader's crash?
+
+**Task 18**
+
+1. Why can three of five voters commit when two are unavailable?
+2. Why must all three remaining voters agree to elect the replacement?
+3. Why does the restarted voter catch up instead of needing its old state wiped?
 
 No student answers have been recorded. Practice stays deferred until the student asks for it.
 

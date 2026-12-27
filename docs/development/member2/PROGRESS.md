@@ -1,8 +1,32 @@
 # Member 2 · Progress
 
-Branch `member2` at `ac99197`. Tasks 1–16 are on `origin/member2`. Task 17
+Branch `member2` at `f14bc01`. Tasks 1–17 are on `origin/member2`. Task 18
 passed local checks and waits for review. Viva notes are written per task;
 practice waits until all tasks are done.
+
+## 2026-12-27 · Task 18 · Five-voter demonstration check (A03, A06, D2)
+
+The student requested NEXT. The agent generalized the cluster harness in
+`tests/integration/consensus/test_cluster.py` to take a profile and added a
+five-voter scenario on the demonstration timings. No production code changed.
+
+Five services settle one leader and apply a committed create on every voter.
+The leader is then isolated and one follower crashed, leaving three of five:
+exactly a majority. Those three elect a higher-term leader and commit a second
+create, while the isolated leader's read still fails with `no_quorum`. After
+healing and restarting the crashed voter on its data directory, it reaches the
+same applied index as the leader and the isolated leader steps down; a final
+read returns both files.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/integration/consensus/test_cluster.py` — 3 passed, repeated three times with the same result.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 225 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+All six planned stages are implemented at local/integrated level in one
+process. Remaining Member 2 work is the final verification pass, M3 runtime
+wiring when its side exists, the group report section, and viva practice.
 
 ## 2026-12-27 · Task 17 · Integrated three-voter E1/E2 (A03, A06, D2)
 

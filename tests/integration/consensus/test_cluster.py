@@ -28,6 +28,10 @@ BASE = NodeConfig.model_validate_json((ROOT / "config/development.json").read_by
 FAST = BASE.model_copy(
     update={"heartbeat_ms": 25, "election_min_ms": 200, "election_max_ms": 300}
 )
+DEMO_BASE = NodeConfig.model_validate_json((ROOT / "config/demonstration.json").read_bytes())
+FAST5 = DEMO_BASE.model_copy(
+    update={"heartbeat_ms": 25, "election_min_ms": 200, "election_max_ms": 300}
+)
 NODES = FAST.metadata
 
 
@@ -62,8 +66,10 @@ class LocalTransport:
 
 
 class Cluster:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, config: NodeConfig = FAST) -> None:
         self._root = root
+        self._config = config
+        self._nodes = config.metadata
         self.services: dict[Voter, ConsensusService] = {}
         self._run_fns: dict[Voter, Callable[[], Awaitable[None]]] = {}
         self._progress_fns: dict[Voter, Callable[[], Progress]] = {}
@@ -74,7 +80,7 @@ class Cluster:
     def build_node(self, node: Voter) -> None:
         transport = LocalTransport(node, self)
         service, _, run, progress = build(
-            node=node, config=FAST, data_dir=self._root / node, transport=transport
+            node=node, config=self._config, data_dir=self._root / node, transport=transport
         )
         self.services[node] = service
         self._run_fns[node] = run
@@ -85,7 +91,7 @@ class Cluster:
         self._tasks[node] = asyncio.create_task(self._run_fns[node]())
 
     def start_all(self) -> None:
-        for node in NODES:
+        for node in self._nodes:
             self.start(node)
 
     async def stop(self, node: Voter) -> None:
@@ -151,7 +157,7 @@ class Cluster:
                         raise
             await asyncio.sleep(0.02)
         raise AssertionError(
-            f"timed out submitting { {n: self.progress(n) for n in NODES} }"
+            f"timed out submitting { {n: self.progress(n) for n in self._nodes} }"
         )
 
     async def read(self) -> object:
@@ -262,3 +268,76 @@ async def test_isolated_old_leader_cannot_serve_reads(cluster: Cluster) -> None:
     with pytest.raises(OperationError) as error:
         await cluster.services[leader].read()
     assert error.value.error.code == "not_leader"
+
+
+@pytest_asyncio.fixture
+async def demo_cluster(tmp_path: Path) -> AsyncIterator[Cluster]:
+    net = Cluster(tmp_path, FAST5)
+    for node in FAST5.metadata:
+        net.build_node(node)
+    net.start_all()
+    try:
+        yield net
+    finally:
+        await net.close()
+
+
+async def test_five_voters_commit_with_a_majority_of_three(demo_cluster: Cluster) -> None:
+    net = demo_cluster
+    await net.wait_leader()
+    result = await net.submit(command(1, "a.txt"))
+    assert result.outcome == "created"
+    await net.wait_for(lambda: len(net.leaders()) == 1, "one settled leader")
+    leader = net.leaders()[0]
+    first_term = net.progress(leader)[1]
+    for node in FAST5.metadata:
+        await net.wait_for(
+            lambda n=node: net.progress(n)[4] == net.progress(leader)[4],
+            f"{node} applying the committed write",
+        )
+
+    # Lose two of five: isolate the leader and crash one follower. The
+    # remaining three voters are exactly a majority and must elect and commit.
+    crashed = next(n for n in FAST5.metadata if n != leader)
+    others = tuple(n for n in FAST5.metadata if n != leader)
+    net.partition((leader,), others)
+    await net.stop(crashed)
+
+    await net.wait_for(
+        lambda: any(
+            net.progress(n)[0] == "leader" and net.progress(n)[1] > first_term
+            for n in FAST5.metadata
+            if n not in (leader, crashed)
+        ),
+        "a replacement leader elected by the remaining three",
+    )
+    replacement = next(
+        n
+        for n in FAST5.metadata
+        if n not in (leader, crashed)
+        and net.progress(n)[0] == "leader"
+        and net.progress(n)[1] > first_term
+    )
+    second = await net.submit(command(2, "b.txt"))
+    assert second.outcome == "created"
+
+    with pytest.raises(OperationError) as error:
+        await net.services[leader].read()
+    assert error.value.error.code == "no_quorum"
+
+    # Heal and restart the crashed voter on its old data; everyone converges.
+    net.heal()
+    net.build_node(crashed)
+    net.start(crashed)
+    await net.wait_for(
+        lambda: net.progress(crashed)[4] == net.progress(replacement)[4],
+        "crashed voter catching up",
+    )
+    await net.wait_for(
+        lambda: net.progress(leader)[0] == "follower"
+        and net.progress(leader)[1] == net.progress(replacement)[1],
+        "isolated leader stepping down after healing",
+    )
+
+    catalog = await net.read()
+    assert [item.filename for item in catalog.files] == ["a.txt", "b.txt"]
