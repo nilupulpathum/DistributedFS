@@ -26,6 +26,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 2c — counter restart durability
+
+**Questions and student answers (2026-12-29)**
+
+1. **Why rebuild with the same data directory?** The old instance already has its counter in memory. A new instance forces `_load()` to recover the value from the persisted file.
+2. **What does the receive-derived restart test establish?** It verifies that a receive counter is persisted and that reconstruction returns a later stamp. It does not prove process/container crash safety, power-loss flush behavior, or cross-process locking.
+3. **Why must the next stamp be greater?** Lamport stamps must not go backward or be reused after restart; duplicate values could collide and undermine event ordering.
+
+**Feedback:** Correct. The tests establish reload through factory reconstruction for local and receive-derived counters. They do not simulate a real process or host crash.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 ## Loop 2b — Clock.receive
 
 **Questions and student answers (2026-12-29)**

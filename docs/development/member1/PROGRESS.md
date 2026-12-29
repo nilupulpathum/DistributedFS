@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1 and 2a are committed and pushed as `e350871` and `04e3319`. Loop 2b is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a and 2b are committed and pushed as `e350871`, `04e3319` and `6f49b2c`. Loop 2c is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -43,6 +43,20 @@ Branch `member1`. Loops 1 and 2a are committed and pushed as `e350871` and `04e3
 - **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: implement Lamport receive updates`.
 - **Next:** Verify restart counter durability in loop 2c after this commit's push decision.
+- **Commit / push:** `6f49b2c feat: implement Lamport receive updates`; pushed to `origin/member1` after explicit approval.
+
+## Loop 2c — counter restart durability
+
+- **Date / requirement:** 2026-12-29; A02.
+- **Acceptance:** Rebuilding `Clock` with the same data directory after a local tick or receive update makes the next tick greater than the last exposed stamp.
+- **Files:** Created `tests/ordering/test_clock_persistence.py`; updated this plan, progress and viva record.
+- **Student contribution:** Answered all three viva questions and confirmed understanding. No production code was requested for this verification slice; the agent supplied tests.
+- **Dependency / interface:** Existing `ordering.build_clock(node, data_dir)` factory and temporary test volume. No contract change.
+- **Commands / results:** `docker compose build metadata-1` passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/ordering/test_clock_persistence.py` — 2 passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 29 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/ordering tests/ordering` — passed. `git diff --check` passed.
+- **Evidence / limits:** Reconstructs a new Clock instance in the same test process and temporary directory. Covers both local tick and receive-derived counter; does not simulate OS/power loss or cross-process access. No live peer integration or measured trial.
+- **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `test: verify Lamport counter restart durability`.
+- **Next:** JSONL event append in loop 3a.
 
 ## Resume
 
