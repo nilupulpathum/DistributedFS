@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loop 1 is locally validated and awaiting commit. No implementation integration or push decision is recorded. Latest prior commit: `7b6dfda chore: add automated ownership validation and continuous integration`.
+Branch `member1`. Loop 1 is committed and pushed as `e350871 test: add skewed ordering message fixtures`. Loop 2a is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -13,7 +13,21 @@ Branch `member1`. Loop 1 is locally validated and awaiting commit. No implementa
 - **Doubles / integration:** Fixed UUIDs and `FakeClockSources`; no live peers or production Clock implementation. No contract change. M1 ordering implementation can consume the pair in a later loop.
 - **Evidence / limits:** Tests validate fixture semantics only, not Lamport production behavior, distributed timing or integration. No experiment evidence collected.
 - **Viva:** Student answered all three questions; answers and feedback are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
-- **Next:** Student-authored local/send ticks as one separately approved loop. Current changes remain uncommitted; push is not authorized or pending.
+- **Commit / push:** `e350871 test: add skewed ordering message fixtures`; pushed to `origin/member1` after explicit approval.
+
+## Loop 2a — local/send Clock.tick
+
+- **Date / requirement:** 2026-12-29; A02.
+- **Acceptance:** `build_clock(node, data_dir)` supplies `Clock.tick()` values that strictly increase sequentially and remain distinct across concurrent calls on one instance.
+- **Files:** Modified `src/distributedfs/ordering/__init__.py`; created `tests/ordering/test_clock.py`; updated this plan, progress and viva record.
+- **Student contribution:** Authored the Clock factory and tick implementation, handled corrupt state and write failures with `OperationError`, and answered all three viva questions. The agent supplied tests and review only.
+- **Mechanism / failure cases:** A per-instance thread lock serializes increments. The counter is written to a temporary file and replaced before the new value is returned. Malformed persisted data and failed writes raise `OperationError`; failed writes do not advance in-memory state.
+- **Dependency / interface:** Existing `Clock.tick() -> int`, `NodeId`, and `ordering.build_clock(node, data_dir)` contract. Temporary test volume and injected persistence failure. No contract change.
+- **Commands / results:** `docker compose build metadata-1` passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/ordering/test_clock.py` — 4 passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 23 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/ordering tests/ordering` — passed.
+- **Evidence / limits:** Tests cover sequential and concurrent calls on one Clock instance, malformed persisted data and a simulated write failure. They do not test concurrent Clock instances/processes or restart durability; restart remains loop 2c. No live peer integration or measured trial.
+- **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: implement local Lamport ticks`.
+- **Next:** Student-authored receive semantics in loop 2b; counter restart durability in loop 2c.
 
 ## Resume
 

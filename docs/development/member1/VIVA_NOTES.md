@@ -14,6 +14,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before records were updated. No uncertainty remains for this increment.
 
+## Loop 2a — local/send Clock.tick
+
+**Questions and student answers (2026-12-29)**
+
+1. **Why persist before returning a stamp?** Returning it promises the node will not reuse the value. A crash after return but before save could restart from an older count and issue a duplicate. A failed persist must raise `OperationError` without advancing the in-memory counter.
+2. **What does the lock guarantee?** `threading.Lock` serializes read/increment/persist for concurrent calls on one Clock instance. The test does not establish safety across separate instances or processes sharing the same directory.
+3. **Why fail closed on malformed saved state?** Resetting to zero could reuse an already-issued stamp and break Lamport ordering. `OperationError` makes corruption visible instead of silently issuing unsafe values.
+
+**Feedback:** Correct. The implementation tests establish per-instance thread safety and error behavior for malformed state and a simulated write failure. They do not establish cross-process locking or restart durability; restart remains a separate planned loop.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
