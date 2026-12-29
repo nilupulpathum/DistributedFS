@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loop 1 is committed and pushed as `e350871 test: add skewed ordering message fixtures`. Loop 2a is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1 and 2a are committed and pushed as `e350871` and `04e3319`. Loop 2b is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -28,6 +28,21 @@ Branch `member1`. Loop 1 is committed and pushed as `e350871 test: add skewed or
 - **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: implement local Lamport ticks`.
 - **Next:** Student-authored receive semantics in loop 2b; counter restart durability in loop 2c.
+- **Commit / push:** `04e3319 feat: implement local Lamport ticks`; pushed to `origin/member1` after explicit approval.
+
+## Loop 2b — Clock.receive (in progress)
+
+- **Date / requirement:** 2026-12-29; A02.
+- **Acceptance:** With local counter 2, remote 1, 2 and 7 return 3, 3 and 8 respectively. Non-positive remote input fails explicitly.
+- **Files:** Modified `src/distributedfs/ordering/__init__.py`; created `tests/ordering/test_clock_receive.py`; updated this plan, progress and viva record.
+- **Student contribution:** Authored receive handling and answered all three viva questions. The agent supplied focused tests and review only.
+- **Mechanism / failure cases:** Rejects non-positive remote counters. Under the same lock as `tick()`, advances to `max(local, remote) + 1`, persists before return, and updates memory only after successful persistence.
+- **Dependency / interface:** Existing `Clock.receive(remote: int) -> int`; `Clock` factory and temporary volume from loop 2a. No contract change.
+- **Commands / results:** `docker compose build metadata-1` passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/ordering/test_clock_receive.py` — 4 passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 27 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/ordering tests/ordering` — passed. `git diff --check` passed.
+- **Evidence / limits:** Temporary volume; no live peer integration or measured trial. Tests cover lower/equal/higher input and invalid non-positive input. Restart durability is loop 2c; separate-process races are not tested.
+- **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: implement Lamport receive updates`.
+- **Next:** Verify restart counter durability in loop 2c after this commit's push decision.
 
 ## Resume
 

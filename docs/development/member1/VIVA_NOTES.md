@@ -26,6 +26,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 2b — Clock.receive
+
+**Questions and student answers (2026-12-29)**
+
+1. **Why does receiving 7 with local 2 produce 8?** The receive rule is `max(local, received) + 1`, so the result is greater than both the prior local event and received event.
+2. **Why share a lock and persist ordering with `tick()`?** Both paths update one counter and file. The shared lock prevents same-instance races; persisting before return and changing memory only on success avoids exposing an unpersisted stamp.
+3. **What does non-positive input rejection establish?** It establishes explicit rejection before counter mutation. It says nothing about malformed persisted state or cross-instance/process races.
+
+**Feedback:** Correct. The tests establish the receive rule for lower, equal and higher positive values and verify invalid-input rejection. They do not exercise separate process locking or restart durability.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.

@@ -46,7 +46,27 @@ class Clock:
                 ) from exc
             self._counter = new_value
             return new_value
-
+    def receive(self, remote: int) -> int:
+        if remote <= 0:
+            raise OperationError(
+                ErrorResponse(
+                    code="invalid",
+                    detail=f"Remote counter must be positive, got {remote}",
+                )
+            )
+        with self._lock:
+            new_value = max(self._counter, remote) + 1
+            try:
+                self._persist(new_value)
+            except OSError as exc:
+                raise OperationError(
+                    ErrorResponse(
+                        code="unavailable",
+                        detail=f"Failed to persist clock counter for {self.node}: {exc}",
+                    )
+                ) from exc
+            self._counter = new_value
+            return new_value
 
 def build_clock(node: NodeId, data_dir: Path) -> Clock:
     return Clock(node, data_dir)
