@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b and 2c are committed and pushed as `e350871`, `04e3319`, `6f49b2c` and `80ad50a`. Loop 3a is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c and 3a are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a` and `479c84c`. Loop 3b is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -59,7 +59,7 @@ Branch `member1`. Loops 1, 2a, 2b and 2c are committed and pushed as `e350871`, 
 - **Next:** JSONL event append in loop 3a.
 - **Commit / push:** `80ad50a test: verify Lamport counter restart durability`; pushed to `origin/member1` after explicit approval.
 
-## Loop 3a — JSONL event recording (in progress)
+## Loop 3a — JSONL event recording
 
 - **Date / requirement:** 2026-12-29; A02 and P3.
 - **Acceptance:** Two valid EventRecord values recorded through `Events.record()` become two parseable JSONL lines in call order.
@@ -72,6 +72,21 @@ Branch `member1`. Loops 1, 2a, 2b and 2c are committed and pushed as `e350871`, 
 - **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: append structured event records`.
 - **Next:** Trace reconstruction and skew comparison in loop 3b after this commit's push decision.
+- **Commit / push:** `479c84c feat: append structured event records`; pushed to `origin/member1` after explicit approval.
+
+## Loop 3b — logical trace ordering
+
+- **Date / requirement:** 2026-12-30; A02.
+- **Acceptance:** Sort EventRecord values by logical counter, then node ID; wall values do not change the logical ordering.
+- **Files:** Modified `src/distributedfs/observability/__init__.py`; created `tests/observability/test_trace_order.py`; updated this plan, progress and viva record.
+- **Student contribution:** Authored `order_events()` and answered all three viva questions. The agent supplied the focused test and review only.
+- **Mechanism / limit:** Sorts on `(logical, node)`. Node ID gives deterministic tie order and does not claim causality among tied events. Message pairing and physical-baseline comparison remain later loops.
+- **Dependency / interface:** Existing EventRecord; owned helper `observability.order_events(events)`. No shared contract change.
+- **Commands / results:** `docker compose build metadata-1` passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/observability/test_trace_order.py` — 1 passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 31 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/observability tests/observability` — passed. `git diff --check` passed.
+- **Evidence / limits:** Synthetic events whose wall times disagree with logical order; no live peers or measured trial. Does not group by trace ID or identify missing message endpoints; that is loop 3c.
+- **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: order events by Lamport stamp`.
+- **Next:** Detect missing send/receive endpoints in loop 3c.
 
 ## Resume
 

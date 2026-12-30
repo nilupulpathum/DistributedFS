@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 import threading
 from pathlib import Path
 
@@ -31,3 +32,7 @@ class Events:
 
 def build_events(node: NodeId, data_dir: Path) -> Events:
     return Events(node, data_dir)
+
+
+def order_events(events: Iterable[EventRecord]) -> list[EventRecord]:
+    return sorted(events, key=lambda event: (event.logical, event.node))

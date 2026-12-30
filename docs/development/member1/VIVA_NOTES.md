@@ -62,6 +62,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 3b — logical trace ordering
+
+**Questions and student answers (2026-12-30)**
+
+1. **Why logical value before node ID?** Lamport values carry the order signal; node ID is only needed to break ties between equal values.
+2. **What does the tie-break establish?** It yields deterministic order across nodes but does not establish causality between tied events.
+3. **How does the test exclude wall-clock order?** Its wall timestamps contradict the expected order, while `order_events()` sorts by `(logical, node)`.
+
+**Feedback:** Correct. The test establishes logical sorting and node-ID tie-breaking independently of wall time. It does not detect missing message endpoints or compare a physical baseline; those remain later loops.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
