@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a and 2b are committed and pushed as `e350871`, `04e3319` and `6f49b2c`. Loop 2c is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b and 2c are committed and pushed as `e350871`, `04e3319`, `6f49b2c` and `80ad50a`. Loop 3a is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -57,6 +57,21 @@ Branch `member1`. Loops 1, 2a and 2b are committed and pushed as `e350871`, `04e
 - **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `test: verify Lamport counter restart durability`.
 - **Next:** JSONL event append in loop 3a.
+- **Commit / push:** `80ad50a test: verify Lamport counter restart durability`; pushed to `origin/member1` after explicit approval.
+
+## Loop 3a — JSONL event recording (in progress)
+
+- **Date / requirement:** 2026-12-29; A02 and P3.
+- **Acceptance:** Two valid EventRecord values recorded through `Events.record()` become two parseable JSONL lines in call order.
+- **Files:** Modified `src/distributedfs/observability/__init__.py`; created `tests/observability/test_events.py`; updated this plan, progress and viva record.
+- **Student contribution:** Authored `Events.record()` and `build_events()`, and answered all three viva questions. The agent supplied the focused test and review only.
+- **Mechanism / failure case:** Serializes EventRecord through Pydantic, appends one JSON line per call, flushes, and serializes same-instance writes with a lock. OS write errors map to `OperationError`.
+- **Dependency / interface:** Existing `Events.record(event) -> None` and `observability.build_events(node, data_dir)`; temporary sink. No contract change.
+- **Commands / results:** `docker compose build metadata-1` passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/observability/test_events.py` — 1 passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 30 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/observability tests/observability` — passed. `git diff --check` passed.
+- **Evidence / limits:** Temporary sink, two sequential records, same-instance lock. Test does not exercise concurrent writes, multiple processes, write-error injection, or fsync/power-loss durability. No live peer integration or measured trial. M3 can consume `events.record(event)` through its existing Transport hook.
+- **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: append structured event records`.
+- **Next:** Trace reconstruction and skew comparison in loop 3b after this commit's push decision.
 
 ## Resume
 

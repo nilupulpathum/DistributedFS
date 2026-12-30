@@ -50,6 +50,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 3a — JSONL event recording
+
+**Questions and student answers (2026-12-30)**
+
+1. **Why serialize the typed model?** Pydantic serialization preserves the shared schema and formats UUIDs and datetimes consistently, so records round-trip through `EventRecord.model_validate_json()` without manual field assembly.
+2. **What does newline framing and flush provide?** Newlines delimit independent JSONL records. Flush moves buffered bytes to the OS before `record()` returns, but does not guarantee `fsync` to physical media.
+3. **What does the lock protect?** It serializes appends on one Events instance. Tests do not establish cross-process writes, write-error injection, or power-loss durability.
+
+**Feedback:** Correct. The test establishes sequential JSONL append and model round-trip behavior. It does not test concurrent or cross-process appends or durable-media flush.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
