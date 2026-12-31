@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c and 3d are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023` and `500b360`. Loop 4a is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d and 4a are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360` and `443bddd`. Loop 4b is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -134,6 +134,21 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c and 3d are committed and pushe
 - **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: parse client commands`.
 - **Next:** Implement `status` against a mock API for GET `/status`.
+
+## Loop 4b — status command
+
+- **Date / requirement:** 2026-12-31; A11/A13.
+- **Acceptance:** With HTTPX MockTransport, GET `/status` returns a validated `ClusterStatus` printed as JSON and exit 0; an API `ErrorResponse` and a timeout print structured error JSON and exit nonzero.
+- **Files:** Modified `src/distributedfs/client/cli.py`; added `src/distributedfs/client/__main__.py` and `tests/client/test_status_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored the status handler and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing HTTPX dependency, `ClusterStatus`, `ErrorResponse`, and GET `/status`. Default host endpoint follows the interface mapping at `http://127.0.0.1:8001`; default timeout is 5 seconds. No shared contract or dependency change.
+- **Design:** Validate public response bodies against shared models; emit the validated status as JSON. Convert HTTP timeout/request failures and invalid payloads to explicit `OperationError` values. Use an import guard in `__main__` so test discovery does not execute the command.
+- **Failure encountered:** Initial focused tests failed because `main` was absent. The first full suite then found that importing `client.__main__` ran argparse during collection; adding the standard module guard resolved it.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_status_command.py tests/client/test_cli_parser.py` — 10 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 43 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `docker compose run --rm --no-deps metadata-1 python -m distributedfs.client --help` — passed. `git diff --check` — passed.
+- **Test limits:** Mocked response and timeout only. No live metadata node, server-side status calculation, actual network, or cross-voter comparison was exercised. The command makes one local status request and does not follow the returned leader hint.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: add status CLI command`.
+- **Next:** Implement upload using POST `/files`, bounded leader hints and the same UUID across timeout retry.
 
 ## Resume
 

@@ -110,6 +110,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 4b — status command
+
+**Questions and student answers (2026-12-31)**
+
+1. **Why validate status and error bodies?** Shared `ClusterStatus` and `ErrorResponse` validation enforces the wire schema and makes output and error handling structured.
+2. **Why does status not follow the leader hint?** GET `/status` is a local view available on followers and does not mutate state; leader routing is needed for leader-only writes.
+3. **Why guard `__main__`?** Importing the module must not run argparse. The full-suite import test exposed that side effect; a module guard lets discovery import it safely.
+
+**Feedback:** Correct. The tests verify model validation, API error and timeout handling with MockTransport. They do not verify a live server or compare status across voters. Importing the entrypoint is safe because execution occurs only when run as a module.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
