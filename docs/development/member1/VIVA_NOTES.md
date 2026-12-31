@@ -86,6 +86,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 3d — logical order against wall-time baseline
+
+**Questions and student answers (2026-12-31)**
+
+1. **Why does an earlier receive wall timestamp not disprove causality?** Nodes can have unsynchronized, skewed wall clocks, so numeric wall-time order may invert even when message delivery makes receive causally follow send.
+2. **What does a positive logical difference establish?** The receive stamp is greater than the send stamp, which is Lamport's required ordering for this happens-before edge.
+3. **What does the test establish and leave unverified?** It shows the skewed synthetic pair sorts receive-first by wall time with a negative wall delta, but send-first through `order_events()` with a positive logical delta. It does not exercise live peers, network latency, M3 fault controls or tracing overhead. Student initially associated `missing_endpoints()` with this test, then correctly confirmed that endpoint pairing belongs to the separate loop 3c test.
+
+**Feedback:** Correct after that distinction. The test demonstrates order inversion and Lamport order on the same pair. A negative wall delta is a clock-skew example, not a network-latency measurement. The regression does not call `missing_endpoints()`; loop 3c's test does.
+
+**Understanding confirmation:** Student confirmed the test distinction before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.

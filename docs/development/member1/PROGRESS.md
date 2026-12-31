@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a and 3b are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c` and `3ec55c3`. Loop 3c is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b and 3c are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3` and `6175023`. Loop 3d is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -103,6 +103,21 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a and 3b are committed and pushed as `e3
 - **Viva:** Student answered three questions and confirmed understanding; recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: detect incomplete message pairs`.
 - **Next:** Commit after reviewing and staging the owned diff; loop 3d compares logical order against a skewed physical-time baseline.
+
+## Loop 3d — logical order against wall-time baseline
+
+- **Date / requirement:** 2026-12-31; A02.
+- **Acceptance:** For the fixed send/receive pair, wall sorting places receive before send and yields a negative receive-minus-send wall delta; `order_events()` places send before receive and the logical delta is positive.
+- **Files:** Modified `tests/ordering/test_fixtures.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Explained the clock-skew and Lamport invariants and corrected the distinction between the loop 3d comparison test and loop 3c endpoint-pairing test. The agent authored the focused regression; no production mechanism was added.
+- **Dependency / interface:** Existing fixed `skewed_message_pair` fixture and `observability.order_events()`. No contract or dependency change; loop 3c separately covers `missing_endpoints()`.
+- **Design:** Compare the same pair under two sort keys: wall timestamps as the physical baseline and `order_events()` for logical order. The assertions state the signed deltas and event-kind order directly.
+- **Failure encountered:** None.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/ordering/test_fixtures.py` — 4 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 33 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check tests/ordering/test_fixtures.py` — passed. `git diff --check` — passed.
+- **Test limits:** Synthetic fixture only. It does not establish live peer delivery, actual network latency, M3 transport controls, or tracing overhead. The wall difference is intentionally skewed and must not be presented as latency.
+- **Viva:** Student answered all three questions and confirmed the 3c/3d test distinction; recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `test: compare logical and wall trace order`.
+- **Next:** Complete commit review; the next planned development loop is client CLI parsing and command tests.
 
 ## Resume
 

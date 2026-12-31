@@ -2,7 +2,7 @@
 
 Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is locally validated. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Current increment** — Detect incomplete message pairs by message ID: send without receive and receive without send. Keep physical-baseline comparison separate.
+**Current increment** — Show that Lamport ordering preserves the send/receive pair order when the wall-time baseline is inverted.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is 
 | 3a | `src/distributedfs/observability/` | Student implements `Events.record(event)` JSONL append | EventRecord, temporary sink | Complete: valid events round-trip as one JSON line each in append order |
 | 3b | `src/distributedfs/observability/` | Student implements deterministic `order_events(events)` | EventRecord fixtures | Complete: sort by logical value, break equal values by node ID, ignore wall-clock order |
 | 3c | `src/distributedfs/observability/` | Student implements `missing_endpoints(events)` | EventRecord with fixed message IDs | Complete: report surplus endpoints by message ID; ignore local records and complete pairs |
-| 3d | `src/distributedfs/observability/` | Compare logical order with physical baseline | Skewed paired events | Show an inverted wall difference alongside a positive logical difference |
+| 3d | `tests/ordering/` | Compare logical order with physical baseline | Skewed paired events and `order_events()` | Complete: wall sorting puts receive first with a negative delta; logical sorting puts send first with a positive delta |
 | 4 | `src/distributedfs/client/` | Build CLI parsing, then each command separately | Mock API and ErrorResponse | Leader hints bounded, same UUID on retry, verified output and errors |
 | 5 | `scripts/workload.py` | Drive two writers with a common start barrier | CLI fixture | Both timestamped outcomes retained including read values |
 | 6 | `scripts/demo.py` | Collect trace comparison and timing evidence | M3 controls | Repeat E3 with equal workloads and report overhead |
@@ -34,7 +34,7 @@ Loop 3a is validated with intended commit subject `feat: append structured event
 
 Loop 3b is validated with intended subject `feat: order events by Lamport stamp`. Missing endpoints and physical-baseline comparison are separated into loops 3c and 3d.
 
-Loop 3c tests message-ID pairing and reports surplus send or receive endpoints. Next, loop 3d compares logical order against a skewed physical-time baseline.
+Loop 3c tests message-ID pairing and reports surplus send or receive endpoints. Loop 3d compares logical order against a skewed physical-time baseline.
 
 Loop 3c acceptance test: include one complete pair, a duplicate send for that ID, a send-only ID, a receive-only ID and a local event with no message ID. Match endpoints one-to-one and return only surplus or unmatched message endpoints. Intended commit subject: `feat: detect incomplete message pairs`.
 
