@@ -2,9 +2,11 @@
 
 Branch `member3`. Loop 1.1 completed locally (push pending student permission; viva answers pending — see [viva notes](VIVA_NOTES.md)). Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Completed** — Loop 1.1: identity, profile and timeout invariants against the actual Compose service names (`runtime/config.py`, `validate_node_config`/`load_node_config`; commit `feat(runtime): validate node identity and timeout invariants`).
+**Completed** — Loop 1.1: identity, profile and timeout invariants (`21a3b5a`). Loop 1.2: loader wired into `runtime/__main__.py` — fails closed on missing/mismatched `DFS_NODE`/`DFS_CONFIG`, deliberate starter exit only after validation passes.
 
-**Next increment (1.2)** — Wire the loader into the runtime entry point: read `DFS_NODE`/`DFS_CONFIG`, fail with `NodeConfigError` before serving, keep the deliberate starter exit after successful validation until services exist.
+**Next increment (2.1)** — Networking: one envelope exchange. `build_transport(...)` + `Transport.post` happy path against mock HTTP, Clock/Events doubles; wrap/unwrap `MessageEnvelope`, stamp and record send/receive.
+
+**Viva debt** — Loop 1.1 + 1.2 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|

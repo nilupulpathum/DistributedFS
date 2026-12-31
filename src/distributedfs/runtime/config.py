@@ -13,6 +13,8 @@ the ordering and profile-membership checks live here because they are
 runtime startup policy, not wire format. Any violation fails closed with
 ``NodeConfigError`` before the node serves anything.
 """
+import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -59,3 +61,17 @@ def load_node_config(node: str | None, config_path: Path) -> NodeConfig:
     except ValidationError as exc:
         raise NodeConfigError(f"malformed config {config_path}: {exc}") from exc
     return validate_node_config(node, config)
+
+
+def load_startup_config(environ: Mapping[str, str] | None = None) -> NodeConfig:
+    """Resolve ``DFS_NODE``/``DFS_CONFIG`` from the environment and validate.
+
+    ``environ`` defaults to ``os.environ``; tests inject a plain mapping.
+    Missing variables are configuration errors, never silent defaults: the
+    Compose files always set both, so absence means a mislaunched process.
+    """
+    env = os.environ if environ is None else environ
+    config_path = env.get("DFS_CONFIG")
+    if not config_path:
+        raise NodeConfigError("DFS_CONFIG is not set")
+    return load_node_config(env.get("DFS_NODE"), Path(config_path))

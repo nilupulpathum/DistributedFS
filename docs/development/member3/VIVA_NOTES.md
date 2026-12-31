@@ -13,3 +13,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why validate identity against the selected profile before serving? What breaks if `metadata-4` starts under the 3-voter development config unchecked?
 2. Why `heartbeat < suspect` and `rpc < client`? Give a failure trace for each if equality/reversal were allowed.
 3. Why fail closed in the loader instead of warning-and-continuing — and why keep checks in `runtime/config.py` rather than shared `NodeConfig`?
+
+## Loop 1.2 — entry point fails closed (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred).** Student decision: skip all viva questions for now, answer them in batch after implementation. Backlog: Loops 1.1 + 1.2 (6 questions). Not yet understood — must clear before final sign-off.
+
+1. Why no default for `DFS_CONFIG` if unset? What silent failure does that prevent?
+2. Why validate in `__main__` before serving, rather than lazily on first request / FastAPI startup?
+3. Why subprocess entry-point tests in addition to unit tests of `load_startup_config`? Name one bug only they catch.

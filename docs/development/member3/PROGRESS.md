@@ -15,6 +15,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Integration owner:** Member 3 (runtime). Evidence: test output above; no container evidence.
 - **Next task:** Loop 1.2 — wire loader into `runtime/__main__.py` (`DFS_NODE`/`DFS_CONFIG`, fail before serving).
 
+## Loop 1.2 — 2026-12-31 · Phase 1 · Entry point fails closed on startup config
+
+- **Requirement:** Stage 1 exit (reject before serving) made effective at the real entry point; A08–A10 groundwork.
+- **Acceptance test:** `tests/runtime/test_entrypoint.py` — red first (`ImportError: cannot import name 'load_startup_config'`), then green; includes real subprocess runs of `python -m distributedfs.runtime`.
+- **Files:** `src/distributedfs/runtime/config.py` (`load_startup_config`), `src/distributedfs/runtime/__main__.py` (validate → `configuration error` exit, else deliberate starter exit), `tests/runtime/test_entrypoint.py` (6 tests), records.
+- **Student contribution:** sent NEXT; chose to defer viva (see below). Agent scaffolding/tests only.
+- **Design decision:** no default for `DFS_CONFIG` when unset — Compose always sets it; a silent default could run a node under the wrong fixed membership. Validation at entry, not lazily per-request. Both exit paths non-zero, distinguished by message.
+- **Failures encountered:** expected red import error. Push of Loop 1.1 commit `21a3b5a` still blocked: GitHub `403 Permission ... denied to Bimandi2004` (maintainer must grant write); commit retained locally.
+- **Commands/results (actual):** `pytest -q tests/runtime/test_entrypoint.py tests/runtime/test_config.py` → 27 passed; member-3 suite + contracts → 43 passed; `ruff check` on runtime paths → clean; manual no-env run → `configuration error: DFS_CONFIG is not set` (exit 1); valid `metadata-1` run → starter message (exit 1, deliberate).
+- **Mocked dependencies:** subprocess entry point is real; only the post-validation serving loop is absent (starter).
+- **Integration owner:** Member 3 (runtime). No container evidence (Docker absent).
+- **Viva:** deferred by student decision — **all viva questions deferred until after implementation**, then to be answered in batch. Recorded pending, not understood.
+- **Next task:** Loop 2.1 — networking envelope exchange (mock HTTP, Clock/Events doubles).
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.
