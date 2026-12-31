@@ -43,6 +43,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending, not understood) — see viva notes.
 - **Next task:** Loop 2.2 — error mapping, reply sender/trace validation, `rpc_ms` deadline.
 
+## Loop 2.2 — 2026-12-31 · Phase 2 · Transport error mapping + rpc deadline
+
+- **Requirement:** N1/P3 (bounded waits); Stage 2 exit continued — timeouts bounded, errors typed. Backlog cases: malformed envelopes, deadline boundary, slow replies.
+- **Acceptance test:** `tests/networking/test_transport.py` (+7) — red first (7 failed), then green. Deadline test initially failed against httpx-only timeout because `MockTransport` ignores client timeouts; fixed by also bounding the await with `asyncio.timeout`.
+- **Files:** `src/distributedfs/networking/transport.py` (deadline + `_peer_error` mapping + sender/trace validation), `tests/networking/test_transport.py`, records.
+- **Student contribution:** sent NEXT, then `close 2.2` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** exactly one attempt on every path (timeout = unknown outcome; manual same-ID retry is the caller's); untrusted reply stamps are not merged (`clock.receive` only after sender/trace/shape validation); enveloped errors trusted only when sender+trace match.
+- **Failures encountered:** httpx `Timeout` alone did not bound the mock-transport await (test caught it; real transports would mask it).
+- **Commands/results (actual):** `pytest -q tests/networking/test_transport.py` → 10 passed; member-3 suite + contracts → 53 passed; `ruff check` networking paths → clean.
+- **Mocked dependencies:** httpx `MockTransport` incl. scripted slow handler (300 ms vs 10 ms `rpc_ms`), connect-failure handler, malformed/wrong-sender/wrong-trace replies, enveloped+bare errors.
+- **Integration owner:** Member 3 (networking); real-socket proof deferred to Stage 6 (E7).
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 2.3 — `current_trace()` trace-context helper + propagation.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

@@ -6,7 +6,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (2.1)** — Networking envelope exchange happy path: `networking/transport.py` (`EnvelopeTransport.post`, `build_transport`), wrap/stamp/record/validate/unwrap over mock HTTP with Clock/Events doubles.
 
-**Next increment (2.2)** — Error and deadline paths: malformed-envelope and non-200 mapping, reply sender/trace validation, bounded `rpc_ms` timeout (no implicit retry of state-changing calls).
+**Completed (2.2)** — Error mapping + `rpc_ms` deadline: enveloped/bare/fallback `OperationError` mapping, reply sender/trace validation (invalid stamps never merged), single-attempt rule.
+
+**Next increment (2.3)** — Trace context: `current_trace()` contextvar helper in networking; new ID outside requests, propagates `X-Trace-Id` to nested calls.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

@@ -1,5 +1,6 @@
 """Loop 2.1: one happy-path envelope exchange over (mock) HTTP."""
 
+import asyncio
 import json
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -7,7 +8,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 
-from distributedfs.common.errors import OperationError
+from distributedfs.common.errors import ErrorResponse, OperationError
 from distributedfs.common.messages import MessageEnvelope
 from distributedfs.common.models import NodeConfig, StorageAck
 from distributedfs.networking.transport import build_transport
@@ -92,3 +93,124 @@ def test_node_outside_profile_cannot_build_transport():
 
     with pytest.raises(ValueError):
         make_transport(handler, node="metadata-4")  # not in development profile
+
+
+# --- Loop 2.2: error mapping + rpc deadline ---------------------------------
+
+
+def reply_handler(captured: dict, *, sender="storage-1", trace=TRACE,
+                  status=200, body=ACK, raw: bytes | None = None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["calls"] = captured.get("calls", 0) + 1
+        if raw is not None:
+            return httpx.Response(status, content=raw)
+        # build the correctly-typed envelope for the given body class
+        env = MessageEnvelope[type(body)](
+            sender=sender, trace_id=trace, message_id=uuid4(),
+            logical=REPLY_LOGICAL, body=body,
+        )
+        return httpx.Response(status, content=env.model_dump_json().encode())
+
+    return handler
+
+
+@pytest.mark.asyncio
+async def test_wrong_reply_sender_is_invalid_and_not_merged():
+    captured: dict = {}
+    handler = reply_handler(captured, sender="storage-2")
+    transport, clock, events, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "invalid"
+    assert captured["calls"] == 1
+    assert [e.kind for e in events.records] == ["send"] and clock.received == []
+
+
+@pytest.mark.asyncio
+async def test_wrong_reply_trace_is_invalid_and_not_merged():
+    captured: dict = {}
+    handler = reply_handler(captured, trace=uuid4())
+    transport, clock, events, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "invalid"
+    assert captured["calls"] == 1 and clock.received == []
+
+
+@pytest.mark.asyncio
+async def test_malformed_success_body_is_invalid():
+    captured: dict = {}
+    handler = reply_handler(captured, raw=b"not json at all")
+    transport, _, _, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "invalid"
+    assert captured["calls"] == 1
+
+
+@pytest.mark.asyncio
+async def test_enveloped_error_response_is_preserved():
+    captured: dict = {}
+    error = ErrorResponse(code="unavailable", detail="replica offline")
+    handler = reply_handler(captured, status=503, body=error)
+    transport, _, _, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error == error
+    assert captured["calls"] == 1
+
+
+@pytest.mark.asyncio
+async def test_bare_error_and_unknown_status_fallbacks():
+    captured: dict = {}
+    bare = ErrorResponse(code="invalid", detail="bad envelope").model_dump_json().encode()
+    handler = reply_handler(captured, status=400, raw=bare)
+    transport, _, _, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "invalid"
+
+    captured2: dict = {}
+    handler2 = reply_handler(captured2, status=500, raw=b"boom")
+    transport2, _, _, _ = make_transport(handler2)
+    with pytest.raises(OperationError) as excinfo2:
+        await transport2.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo2.value.error.code == "unavailable"
+    assert captured2["calls"] == 1
+
+
+@pytest.mark.asyncio
+async def test_connect_failure_is_unavailable_single_attempt():
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        raise httpx.ConnectError("refused", request=request)
+
+    transport, _, _, _ = make_transport(handler)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "unavailable"
+    assert calls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_slow_reply_times_out_at_rpc_deadline_single_attempt():
+    calls = {"n": 0}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        await asyncio.sleep(0.3)
+        reply = MessageEnvelope[StorageAck](
+            sender="storage-1", trace_id=TRACE, message_id=uuid4(),
+            logical=REPLY_LOGICAL, body=ACK,
+        )
+        return httpx.Response(200, content=reply.model_dump_json().encode())
+
+    fast_config = CONFIG.model_copy(update={"rpc_ms": 10})
+    transport, clock, events, _ = make_transport(handler, config=fast_config)
+    with pytest.raises(OperationError) as excinfo:
+        await transport.post("storage-1", "/internal/storage/put", ACK, StorageAck, TRACE)
+    assert excinfo.value.error.code == "timeout"
+    assert calls["n"] == 1
+    assert [e.kind for e in events.records] == ["send"] and clock.received == []

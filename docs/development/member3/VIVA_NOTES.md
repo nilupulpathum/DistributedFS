@@ -29,3 +29,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why does the reply get its own `message_id`, and how are send/receive paired if IDs differ?
 2. Why stamp with `clock.tick()` at send and `clock.receive(remote)` at reply — what ordering guarantee does that buy, and what does it *not* prove?
 3. Why reject unknown peers before recording any event or sending bytes?
+
+## Loop 2.2 — transport errors + deadline (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 + 2.2 (12 questions). Not yet understood — must clear before final sign-off.
+
+1. A timeout is raised after exactly one attempt — why must the transport never retry a state-changing call itself, and what must the *caller* do instead?
+2. Why is a reply with the wrong sender/trace rejected *without* merging its logical stamp or recording a receive event?
+3. Why bound with both `httpx.Timeout` and `asyncio.timeout`? What did the MockTransport test reveal that a real-transport test might have hidden?
