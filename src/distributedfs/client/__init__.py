@@ -1,1 +1,1 @@
-"""Member 1 owns client. Implementation pending."""
+"""DistributedFS command-line client package."""
