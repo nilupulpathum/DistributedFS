@@ -37,3 +37,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. A timeout is raised after exactly one attempt — why must the transport never retry a state-changing call itself, and what must the *caller* do instead?
 2. Why is a reply with the wrong sender/trace rejected *without* merging its logical stamp or recording a receive event?
 3. Why bound with both `httpx.Timeout` and `asyncio.timeout`? What did the MockTransport test reveal that a real-transport test might have hidden?
+
+## Loop 2.3 — trace context (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 + 2.2 + 2.3 (15 questions). Not yet understood — must clear before final sign-off.
+
+1. Why a `ContextVar` rather than a plain module/global variable or threading a parameter through every call? What does asyncio copy, and when?
+2. Why does `Transport.post` bind-and-restore instead of setting the trace permanently?
+3. Two unbound sibling tasks got distinct traces — why is that the *correct* behaviour, and when would it be a bug?

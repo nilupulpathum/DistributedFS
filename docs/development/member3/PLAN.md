@@ -8,7 +8,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (2.2)** — Error mapping + `rpc_ms` deadline: enveloped/bare/fallback `OperationError` mapping, reply sender/trace validation (invalid stamps never merged), single-attempt rule.
 
-**Next increment (2.3)** — Trace context: `current_trace()` contextvar helper in networking; new ID outside requests, propagates `X-Trace-Id` to nested calls.
+**Completed (2.3)** — Trace context: `networking/tracing.py` (`current_trace`/`bind`/`reset` over a `ContextVar`); `Transport.post` binds its trace for the call and restores after. Stage 2 exit met (traced, bounded).
+
+**Next increment (3.1 — student-authored core)** — HealthMonitor suspicion, first transition only: `observe`/`evaluate` with `ALIVE → SUSPECTED` after `suspect_ms` on injected monotonic time. Agent explains invariant + tests first; student writes the mechanism.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

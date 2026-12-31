@@ -23,6 +23,7 @@ from distributedfs.common.errors import ErrorResponse, OperationError
 from distributedfs.common.messages import MessageEnvelope
 from distributedfs.common.models import Contract, EventRecord, NodeConfig, NodeId
 from distributedfs.common.protocols import Clock, Events, FaultControl
+from distributedfs.networking.tracing import bind_current_trace, reset_current_trace
 from distributedfs.runtime.config import validate_node_config
 
 T = TypeVar("T", bound=Contract)
@@ -65,6 +66,16 @@ class EnvelopeTransport:
 
     async def post(self, peer: NodeId, path: str, body: Contract,
                    response: type[T], trace_id: UUID) -> T:
+        # bind the explicit trace for the call's duration so nested code
+        # inherits it via current_trace(); restore the prior value after
+        token = bind_current_trace(trace_id)
+        try:
+            return await self._post_inner(peer, path, body, response, trace_id)
+        finally:
+            reset_current_trace(token)
+
+    async def _post_inner(self, peer: NodeId, path: str, body: Contract,
+                          response: type[T], trace_id: UUID) -> T:
         members = self._config.metadata + self._config.storage
         if peer not in members:
             raise OperationError(ErrorResponse(

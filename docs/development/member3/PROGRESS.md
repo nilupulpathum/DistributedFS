@@ -57,6 +57,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 2.3 — `current_trace()` trace-context helper + propagation.
 
+## Loop 2.3 — 2026-12-31 · Phase 2 · Trace-context propagation
+
+- **Requirement:** A02/A13 groundwork (one trace per client operation across nested calls); Stage 2 exit completed.
+- **Acceptance test:** `tests/networking/test_tracing.py` — red first (`ModuleNotFoundError: distributedfs.networking.tracing`), then green. Agent test-authoring bug fixed pre-run (child tasks must call `current_trace()` inside the child, not in the parent).
+- **Files:** `src/distributedfs/networking/tracing.py` (`current_trace`, `bind_current_trace`, `reset_current_trace`), `src/distributedfs/networking/transport.py` (`post` binds trace, delegates to `_post_inner`), `tests/networking/test_tracing.py` (5 tests), records.
+- **Student contribution:** chose Loop 2.3 over skipping to Stage 3, then `close 2.3` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** ContextVar (asyncio tasks copy context at creation → inheritance for spawned children, distinct traces for unbound siblings); transport binds its explicit protocol `trace_id` token-scoped and restores afterwards (no leakage). Inbound header → context binding is Stage 5 runtime work.
+- **Failures encountered:** red import (expected); pre-fixed test bug above.
+- **Commands/results (actual):** `pytest -q tests/networking/test_tracing.py tests/networking/test_transport.py` → 15 passed; member-3 suite + contracts → 58 passed; `ruff check` networking paths → clean.
+- **Mocked dependencies:** mock HTTP handlers incl. an async handler performing a nested post with only `current_trace()`.
+- **Integration owner:** Member 3 (networking); M1 consumes trace context for event records.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.1 (student-authored) — HealthMonitor `ALIVE → SUSPECTED` only.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.
