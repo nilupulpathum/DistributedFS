@@ -98,6 +98,18 @@
 
 **Understanding confirmation:** Student confirmed the test distinction before the loop records were updated.
 
+## Loop 4a — CLI parsing
+
+**Questions and student answers (2026-12-31)**
+
+1. **Why require a subcommand?** `required=True` makes an invocation without an operation fail with argparse usage instead of silently doing nothing.
+2. **Why parse local paths as Path and remote filename as a string?** Local input/output refer to OS paths; the remote filename is a logical store key and should not inherit local path semantics.
+3. **What does the parser test leave unverified, and why no HTTP?** It does not test command execution, request construction, responses, retries, errors or file I/O. This increment only parses arguments and invokes no transport.
+
+**Feedback:** Correct. The test isolates documented command syntax and missing-argument errors. `Path` conversion does not itself check path existence or output writability; those checks belong to command execution.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.

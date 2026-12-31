@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b and 3c are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3` and `6175023`. Loop 3d is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c and 3d are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023` and `500b360`. Loop 4a is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -117,7 +117,23 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b and 3c are committed and pushed as
 - **Test limits:** Synthetic fixture only. It does not establish live peer delivery, actual network latency, M3 transport controls, or tracing overhead. The wall difference is intentionally skewed and must not be presented as latency.
 - **Viva:** Student answered all three questions and confirmed the 3c/3d test distinction; recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `test: compare logical and wall trace order`.
-- **Next:** Complete commit review; the next planned development loop is client CLI parsing and command tests.
+- **Commit / push:** `500b360 test: compare logical and wall trace order`; pushed to `origin/member1` after explicit approval.
+- **Next:** Parse the documented client commands in loop 4a.
+
+## Loop 4a — CLI parsing
+
+- **Date / requirement:** 2026-12-31; A11/A13.
+- **Acceptance:** Parse `status`, `list`, `upload PATH` and `download FILENAME --output PATH` into expected arguments; reject a missing command, upload path or download output with argparse usage exit 2.
+- **Files:** Updated `src/distributedfs/client/__init__.py`; added `src/distributedfs/client/cli.py` and `tests/client/test_cli_parser.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed the parser boundary. The agent authored the parser and tests; no student implementation is claimed.
+- **Dependency / interface:** Python `argparse` and documented runbook syntax. Local paths parse as `Path`; remote filename remains a string. No shared contract or dependency change.
+- **Design:** Require a subcommand and required positional/options before command dispatch. Parse only; no file I/O or HTTP operation occurs in this increment.
+- **Failure encountered:** The first focused run failed during collection because `distributedfs.client.cli` did not exist; adding the owned parser resolved it.
+- **Validation:** `docker compose build metadata-1` — passed. Initial focused test before implementation — expected collection failure (`ModuleNotFoundError: distributedfs.client.cli`). `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_cli_parser.py` — 7 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 40 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** Parser results only. It does not execute commands, make HTTP requests, read/write files, or verify redirects, timeouts, response bodies or server errors.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: parse client commands`.
+- **Next:** Implement `status` against a mock API for GET `/status`.
 
 ## Resume
 
