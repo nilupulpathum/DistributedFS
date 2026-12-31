@@ -4,9 +4,11 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed** — Loop 1.1: identity, profile and timeout invariants (`21a3b5a`). Loop 1.2: loader wired into `runtime/__main__.py` — fails closed on missing/mismatched `DFS_NODE`/`DFS_CONFIG`, deliberate starter exit only after validation passes.
 
-**Next increment (2.1)** — Networking: one envelope exchange. `build_transport(...)` + `Transport.post` happy path against mock HTTP, Clock/Events doubles; wrap/unwrap `MessageEnvelope`, stamp and record send/receive.
+**Completed (2.1)** — Networking envelope exchange happy path: `networking/transport.py` (`EnvelopeTransport.post`, `build_transport`), wrap/stamp/record/validate/unwrap over mock HTTP with Clock/Events doubles.
 
-**Viva debt** — Loop 1.1 + 1.2 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
+**Next increment (2.2)** — Error and deadline paths: malformed-envelope and non-200 mapping, reply sender/trace validation, bounded `rpc_ms` timeout (no implicit retry of state-changing calls).
+
+**Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|

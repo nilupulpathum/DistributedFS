@@ -29,6 +29,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred by student decision — **all viva questions deferred until after implementation**, then to be answered in batch. Recorded pending, not understood.
 - **Next task:** Loop 2.1 — networking envelope exchange (mock HTTP, Clock/Events doubles).
 
+## Loop 2.1 — 2026-12-31 · Phase 2 · Networking envelope exchange (happy path)
+
+- **Requirement:** A10 (networked middleware groundwork), N1 bounded I/O (partial — deadlines in 2.2); Stage 2 first exit: requests/replies traced.
+- **Acceptance test:** `tests/networking/test_transport.py` — red first (`ModuleNotFoundError: distributedfs.networking.transport`), then green. One intermediate failure was the agent's own malformed UUID fixture (fixed in test, not implementation).
+- **Files:** `src/distributedfs/networking/transport.py` (`EnvelopeTransport`, `build_transport`), `tests/networking/doubles.py` (`FakeClock`/`FakeEvents`/`FakeFaults`), `tests/networking/test_transport.py` (3 tests), records.
+- **Student contribution:** sent NEXT, then `close 2.1` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** constructor reuses Loop 1.1 `validate_node_config`; unknown peer rejected before HTTP/events; injected `http_client` is caller-owned (test injection point), per-call client otherwise. Faults object held, not consulted until Stage 4. Interim `raise_for_status()` until Loop 2.2 error mapping.
+- **Failures encountered:** red import error (expected); malformed UUID literal in test fixture (agent bug, fixed). Earlier GitHub 403 push block resolved by maintainer — Loops 1.1+1.2 pushed (`965dee9` on origin/member3).
+- **Commands/results (actual):** `pytest -q tests/networking/test_transport.py` → 3 passed; member-3 suite + contracts → 46 passed; `ruff check src/distributedfs/networking tests/networking` → clean.
+- **Mocked dependencies:** httpx `MockTransport`, FakeClock (send stamp 1, reply 5 → receive 6), FakeEvents, FakeFaults. No real peer HTTP yet (Docker absent, M1/M2/M4 factories pending).
+- **Integration owner:** Member 3 (networking); consumers M1/M2/M4 once factories land.
+- **Viva:** deferred in batch (pending, not understood) — see viva notes.
+- **Next task:** Loop 2.2 — error mapping, reply sender/trace validation, `rpc_ms` deadline.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

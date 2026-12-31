@@ -21,3 +21,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why no default for `DFS_CONFIG` if unset? What silent failure does that prevent?
 2. Why validate in `__main__` before serving, rather than lazily on first request / FastAPI startup?
 3. Why subprocess entry-point tests in addition to unit tests of `load_startup_config`? Name one bug only they catch.
+
+## Loop 2.1 — networking envelope exchange (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 (9 questions). Not yet understood — must clear before final sign-off.
+
+1. Why does the reply get its own `message_id`, and how are send/receive paired if IDs differ?
+2. Why stamp with `clock.tick()` at send and `clock.receive(remote)` at reply — what ordering guarantee does that buy, and what does it *not* prove?
+3. Why reject unknown peers before recording any event or sending bytes?
