@@ -1,6 +1,61 @@
 # Member 3 · Progress
 
-Branch `member3`. Phase 0 pending. No member implementation, integration result or push decision is recorded. Initial proposal — Test identity, profile and timeout configuration against the actual Compose service names.
+Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push decision pending at commit time (see last entry). No integration result yet — Docker not installed on this laptop.
+
+## Loop 1.1 — 2026-12-31 · Phase 1 · Runtime identity/timeout validation
+
+- **Requirement:** A08–A10, A14–A15 (identity/profile groundwork); Stage 1 exit: reject missing/mismatched identity before serving.
+- **Acceptance test:** `tests/runtime/test_config.py` — red first (`ModuleNotFoundError: distributedfs.runtime.config`), then green.
+- **Files:** `src/distributedfs/runtime/config.py` (`NodeConfigError`, `validate_node_config`, `load_node_config`), `tests/runtime/test_config.py` (21 tests), this journal + `PLAN.md`/`VIVA_NOTES.md`.
+- **Student contribution:** approved plan, sent NEXT, chose to close with viva answers postponed (recorded pending in viva notes — catch-up required before Stage 3 core work). Agent scaffolding/tests only, per `AGENTS.md`; no core suspicion/recovery algorithm involved.
+- **Design decision:** ordering checks (`heartbeat < election_min < election_max`, `heartbeat < suspect < down`, `rpc < client`) live in `runtime/`, not shared `NodeConfig` (M1-owned frozen contract; would need a contract-change request). Fail closed with the offending values in the error.
+- **Failures encountered:** expected red import error; pre-existing starter failure `test_opt_in_hook_blocks_cross_owner_commit` (30 passed/1 failed full suite — temp repo without `.venv`, hook falls back to the Windows `python` stub; shared tooling, not Member-3 paths, flagged not fixed). Docker absent: `docker compose ...` not run.
+- **Commands/results (actual):** `.venv\Scripts\python.exe -m pytest -q tests/runtime/test_config.py` → 21 passed; `... tests/contracts tests/fault_tolerance tests/networking tests/runtime tests/integration/lifecycle -m "not cluster"` → 37 passed; `ruff check src/distributedfs/runtime tests/runtime` → clean; `pip check` → no broken requirements.
+- **Mocked dependencies:** none — real `config/*.json` profiles and real `compose.yaml` parsed in tests.
+- **Integration owner:** Member 3 (runtime). Evidence: test output above; no container evidence.
+- **Next task:** Loop 1.2 — wire loader into `runtime/__main__.py` (`DFS_NODE`/`DFS_CONFIG`, fail before serving).
+
+## Loop 1.2 — 2026-12-31 · Phase 1 · Entry point fails closed on startup config
+
+- **Requirement:** Stage 1 exit (reject before serving) made effective at the real entry point; A08–A10 groundwork.
+- **Acceptance test:** `tests/runtime/test_entrypoint.py` — red first (`ImportError: cannot import name 'load_startup_config'`), then green; includes real subprocess runs of `python -m distributedfs.runtime`.
+- **Files:** `src/distributedfs/runtime/config.py` (`load_startup_config`), `src/distributedfs/runtime/__main__.py` (validate → `configuration error` exit, else deliberate starter exit), `tests/runtime/test_entrypoint.py` (6 tests), records.
+- **Student contribution:** sent NEXT; chose to defer viva (see below). Agent scaffolding/tests only.
+- **Design decision:** no default for `DFS_CONFIG` when unset — Compose always sets it; a silent default could run a node under the wrong fixed membership. Validation at entry, not lazily per-request. Both exit paths non-zero, distinguished by message.
+- **Failures encountered:** expected red import error. Push of Loop 1.1 commit `21a3b5a` still blocked: GitHub `403 Permission ... denied to Bimandi2004` (maintainer must grant write); commit retained locally.
+- **Commands/results (actual):** `pytest -q tests/runtime/test_entrypoint.py tests/runtime/test_config.py` → 27 passed; member-3 suite + contracts → 43 passed; `ruff check` on runtime paths → clean; manual no-env run → `configuration error: DFS_CONFIG is not set` (exit 1); valid `metadata-1` run → starter message (exit 1, deliberate).
+- **Mocked dependencies:** subprocess entry point is real; only the post-validation serving loop is absent (starter).
+- **Integration owner:** Member 3 (runtime). No container evidence (Docker absent).
+- **Viva:** deferred by student decision — **all viva questions deferred until after implementation**, then to be answered in batch. Recorded pending, not understood.
+- **Next task:** Loop 2.1 — networking envelope exchange (mock HTTP, Clock/Events doubles).
+
+## Loop 2.1 — 2026-12-31 · Phase 2 · Networking envelope exchange (happy path)
+
+- **Requirement:** A10 (networked middleware groundwork), N1 bounded I/O (partial — deadlines in 2.2); Stage 2 first exit: requests/replies traced.
+- **Acceptance test:** `tests/networking/test_transport.py` — red first (`ModuleNotFoundError: distributedfs.networking.transport`), then green. One intermediate failure was the agent's own malformed UUID fixture (fixed in test, not implementation).
+- **Files:** `src/distributedfs/networking/transport.py` (`EnvelopeTransport`, `build_transport`), `tests/networking/doubles.py` (`FakeClock`/`FakeEvents`/`FakeFaults`), `tests/networking/test_transport.py` (3 tests), records.
+- **Student contribution:** sent NEXT, then `close 2.1` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** constructor reuses Loop 1.1 `validate_node_config`; unknown peer rejected before HTTP/events; injected `http_client` is caller-owned (test injection point), per-call client otherwise. Faults object held, not consulted until Stage 4. Interim `raise_for_status()` until Loop 2.2 error mapping.
+- **Failures encountered:** red import error (expected); malformed UUID literal in test fixture (agent bug, fixed). Earlier GitHub 403 push block resolved by maintainer — Loops 1.1+1.2 pushed (`965dee9` on origin/member3).
+- **Commands/results (actual):** `pytest -q tests/networking/test_transport.py` → 3 passed; member-3 suite + contracts → 46 passed; `ruff check src/distributedfs/networking tests/networking` → clean.
+- **Mocked dependencies:** httpx `MockTransport`, FakeClock (send stamp 1, reply 5 → receive 6), FakeEvents, FakeFaults. No real peer HTTP yet (Docker absent, M1/M2/M4 factories pending).
+- **Integration owner:** Member 3 (networking); consumers M1/M2/M4 once factories land.
+- **Viva:** deferred in batch (pending, not understood) — see viva notes.
+- **Next task:** Loop 2.2 — error mapping, reply sender/trace validation, `rpc_ms` deadline.
+
+## Loop 2.2 — 2026-12-31 · Phase 2 · Transport error mapping + rpc deadline
+
+- **Requirement:** N1/P3 (bounded waits); Stage 2 exit continued — timeouts bounded, errors typed. Backlog cases: malformed envelopes, deadline boundary, slow replies.
+- **Acceptance test:** `tests/networking/test_transport.py` (+7) — red first (7 failed), then green. Deadline test initially failed against httpx-only timeout because `MockTransport` ignores client timeouts; fixed by also bounding the await with `asyncio.timeout`.
+- **Files:** `src/distributedfs/networking/transport.py` (deadline + `_peer_error` mapping + sender/trace validation), `tests/networking/test_transport.py`, records.
+- **Student contribution:** sent NEXT, then `close 2.2` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** exactly one attempt on every path (timeout = unknown outcome; manual same-ID retry is the caller's); untrusted reply stamps are not merged (`clock.receive` only after sender/trace/shape validation); enveloped errors trusted only when sender+trace match.
+- **Failures encountered:** httpx `Timeout` alone did not bound the mock-transport await (test caught it; real transports would mask it).
+- **Commands/results (actual):** `pytest -q tests/networking/test_transport.py` → 10 passed; member-3 suite + contracts → 53 passed; `ruff check` networking paths → clean.
+- **Mocked dependencies:** httpx `MockTransport` incl. scripted slow handler (300 ms vs 10 ms `rpc_ms`), connect-failure handler, malformed/wrong-sender/wrong-trace replies, enveloped+bare errors.
+- **Integration owner:** Member 3 (networking); real-socket proof deferred to Stage 6 (E7).
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 2.3 — `current_trace()` trace-context helper + propagation.
 
 ## Resume
 

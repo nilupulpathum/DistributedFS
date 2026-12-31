@@ -5,3 +5,35 @@
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No completed answers or measurements yet.
+
+## Loop 1.1 — runtime identity/timeout validation (2026-12-31)
+
+**Status: ANSWERS PENDING.** Student chose to close the loop with viva postponed; catch-up required before Stage 3 core work. Do not treat as understood yet.
+
+1. Why validate identity against the selected profile before serving? What breaks if `metadata-4` starts under the 3-voter development config unchecked?
+2. Why `heartbeat < suspect` and `rpc < client`? Give a failure trace for each if equality/reversal were allowed.
+3. Why fail closed in the loader instead of warning-and-continuing — and why keep checks in `runtime/config.py` rather than shared `NodeConfig`?
+
+## Loop 1.2 — entry point fails closed (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred).** Student decision: skip all viva questions for now, answer them in batch after implementation. Backlog: Loops 1.1 + 1.2 (6 questions). Not yet understood — must clear before final sign-off.
+
+1. Why no default for `DFS_CONFIG` if unset? What silent failure does that prevent?
+2. Why validate in `__main__` before serving, rather than lazily on first request / FastAPI startup?
+3. Why subprocess entry-point tests in addition to unit tests of `load_startup_config`? Name one bug only they catch.
+
+## Loop 2.1 — networking envelope exchange (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 (9 questions). Not yet understood — must clear before final sign-off.
+
+1. Why does the reply get its own `message_id`, and how are send/receive paired if IDs differ?
+2. Why stamp with `clock.tick()` at send and `clock.receive(remote)` at reply — what ordering guarantee does that buy, and what does it *not* prove?
+3. Why reject unknown peers before recording any event or sending bytes?
+
+## Loop 2.2 — transport errors + deadline (2026-12-31)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 + 2.2 (12 questions). Not yet understood — must clear before final sign-off.
+
+1. A timeout is raised after exactly one attempt — why must the transport never retry a state-changing call itself, and what must the *caller* do instead?
+2. Why is a reply with the wrong sender/trace rejected *without* merging its logical stamp or recording a receive event?
+3. Why bound with both `httpx.Timeout` and `asyncio.timeout`? What did the MockTransport test reveal that a real-transport test might have hidden?

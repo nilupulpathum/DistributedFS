@@ -1,8 +1,16 @@
 # Member 3 plan · Fault tolerance and Docker runtime
 
-Branch `member3`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
+Branch `member3`. Loop 1.1 completed locally (push pending student permission; viva answers pending — see [viva notes](VIVA_NOTES.md)). Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Next increment** — Test identity, profile and timeout configuration against the actual Compose service names.
+**Completed** — Loop 1.1: identity, profile and timeout invariants (`21a3b5a`). Loop 1.2: loader wired into `runtime/__main__.py` — fails closed on missing/mismatched `DFS_NODE`/`DFS_CONFIG`, deliberate starter exit only after validation passes.
+
+**Completed (2.1)** — Networking envelope exchange happy path: `networking/transport.py` (`EnvelopeTransport.post`, `build_transport`), wrap/stamp/record/validate/unwrap over mock HTTP with Clock/Events doubles.
+
+**Completed (2.2)** — Error mapping + `rpc_ms` deadline: enveloped/bare/fallback `OperationError` mapping, reply sender/trace validation (invalid stamps never merged), single-attempt rule.
+
+**Next increment (2.3)** — Trace context: `current_trace()` contextvar helper in networking; new ID outside requests, propagates `X-Trace-Id` to nested calls.
+
+**Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|

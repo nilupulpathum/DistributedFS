@@ -1,7 +1,303 @@
 # Member 2 · Progress
 
-Branch `member2`. Tasks 1–9 are on `origin/member2`. Task 10 passed local checks
-and waits for review. Viva practice remains deferred.
+Branch `member2` at `f14bc01`. Tasks 1–17 are on `origin/member2`. Task 18
+passed local checks and waits for review. Viva notes are written per task;
+practice waits until all tasks are done.
+
+## 2026-12-27 · Task 18 · Five-voter demonstration check (A03, A06, D2)
+
+The student requested NEXT. The agent generalized the cluster harness in
+`tests/integration/consensus/test_cluster.py` to take a profile and added a
+five-voter scenario on the demonstration timings. No production code changed.
+
+Five services settle one leader and apply a committed create on every voter.
+The leader is then isolated and one follower crashed, leaving three of five:
+exactly a majority. Those three elect a higher-term leader and commit a second
+create, while the isolated leader's read still fails with `no_quorum`. After
+healing and restarting the crashed voter on its data directory, it reaches the
+same applied index as the leader and the isolated leader steps down; a final
+read returns both files.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/integration/consensus/test_cluster.py` — 3 passed, repeated three times with the same result.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 225 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+All six planned stages are implemented at local/integrated level in one
+process. Remaining Member 2 work is the final verification pass, M3 runtime
+wiring when its side exists, the group report section, and viva practice.
+
+## 2026-12-27 · Task 17 · Integrated three-voter E1/E2 (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`tests/integration/consensus/test_cluster.py` and fixed a shutdown leak in
+`service.py`. The first runs exposed two harness problems and one real timing
+lesson. An async fixture needed `pytest_asyncio.fixture`. With 50–60 ms
+election timeouts the cluster churned (terms past 100 in diagnostics) because
+cycle latency ate the margin; heartbeat 25 ms with 200–300 ms elections is
+stable and closer to production ratios. Client submits in the harness retry
+the same request ID through the highest-term leader, matching the submit
+contract. The service now closes its three stores on the worker when `run()`
+is cancelled.
+
+The cluster builds all three services from `consensus.build`, routes their
+vote/append calls to each other through a partitionable in-process transport,
+and proves: one settled leader; a created file applied on every voter; the
+leader crashing (loop stopped, node partitioned) and a higher-term leader
+electing, reading the file and committing a second one; the crashed node
+restarting on the same data directory and reaching the same commit/applied
+indexes as a follower; and, in the second scenario, an isolated old leader
+answering `no_quorum` to reads, then `not_leader` after healing steps it down.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/integration/consensus/test_cluster.py` — 2 passed, repeated three times with the same result.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 224 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+This is integrated-level evidence in one process, not evaluated evidence:
+envelope sender checks, real HTTP, Docker faults and the five-voter profile
+remain with the later cluster work. Next is the five-voter check.
+
+## 2026-12-27 · Task 16 · Service factory, run loop and progress (A03, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/service.py` and `tests/consensus/test_service.py`,
+and exported `build` from the consensus package. The first run failed
+collection because `build` did not exist. No shared contract changed.
+
+`build(node, config, data_dir, transport)` constructs every store on the
+service's single worker thread, initializes it, replays committed entries and
+returns `(service, service, run, progress)`. The same object satisfies `RaftRPC`
+and `Consensus`. `run()` polls elections, starts leadership after a win,
+replicates as leader, replays through commit and refreshes the progress cache
+each heartbeat cycle; cancellation shuts the worker down. `progress()` returns
+the cached `(role, term, leader, commit, applied)` synchronously. Submit and
+read trace IDs use M3's `current_trace` when it exists, else a fresh UUID.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_service.py` — 7 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 222 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no multi-service cluster test, live HTTP wiring by M3, Docker run or
+five-voter trial yet. `progress()` is a status snapshot refreshed after
+operations and each cycle, not the read barrier. Next is the integrated
+three-voter E1/E2 scenario.
+
+## 2026-12-27 · Task 15 · Leader submit path (A03, A06, D2, P2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/submissions.py` and
+`tests/consensus/test_submission.py`, made `become_leader` idempotent within a
+term in `replication.py`, and added `result_for` to the state machine with one
+test. The first run failed collection because the submissions module did not
+exist. No shared contract changed.
+
+`LeaderSubmitter` serializes submissions on one lock. Each submit starts the
+leadership if needed, appends the command durably on the worker, replicates
+until the round ends, then replays through commit and returns the ledger
+outcome for the request ID. A follower or a mid-write step-down resolves
+nothing and raises `not_leader`; a majority shortfall raises `no_quorum` while
+the entry remains durable for a later retry. A retry appends a duplicate entry
+whose application returns the first outcome, so the client still sees the
+original creation index.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_submission.py tests/metadata/test_state_machine.py tests/consensus/test_replication.py` — 39 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 215 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+Receipt verification stays with M4 before submit, and there is no factory,
+run loop, progress snapshot, live HTTP or Docker run yet. The runtime must
+bound the whole submit by the client timeout and supply a stable trace ID.
+Next is Stage 6: factory, run loop and progress.
+
+## 2026-12-26 · Task 14 · Fresh leader reads (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/reads.py` and `tests/consensus/test_reads.py`.
+The first run failed collection because the module did not exist. The fixture
+then appended a term-3 entry before the election that creates term 3; fixing
+the harness to append the current-term entry after promotion made all tests
+pass. No shared contract changed.
+
+`LeaderReader.read` captures the term and commit index on the worker and
+refuses unless this node leads that term and the committed entry belongs to
+it. It then runs one fresh heartbeat round for this request through
+`HeartbeatSender`. Leadership is rechecked after the round, acknowledgements
+count distinct peers plus the leader against the fixed majority, and only then
+does the reader replay through commit and snapshot the catalog. A follower
+gets `not_leader` with a hint, a loss of leadership during the round gets
+`not_leader`, and an insufficient round gets `no_quorum`.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_reads.py` — 10 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 204 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no submit path, run loop, factory or progress snapshot yet, and no
+live HTTP or Docker run. The runtime must bind the client timeout around the
+whole read; each worker phase is separately bounded by the RPC timeout. Next is
+the leader submit path.
+
+## 2026-12-26 · Task 13b · Restart replay (A03, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/replay.py` and `tests/consensus/test_replay.py`.
+The first run failed collection because the module did not exist. No shared
+contract changed.
+
+`replay_committed` runs both stores on the caller's worker. It reads the
+applied and commit indexes each step, applies the next durable entry, and stops
+when they meet. The uncommitted tail is never applied. Because each state
+machine apply commits atomically, a restart resumes at the last applied index
+with no effect repeated. An applied index ahead of the commit index, or a
+missing committed entry, raises instead of serving a catalog the log cannot
+back. The return value counts entries applied in this call.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replay.py` — 8 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 194 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no read barrier, submit path, periodic run loop, live HTTP or Docker
+run yet. A crash during replay is covered by construction (resume from the
+applied index) rather than simulated process death. M3's runtime must call
+replay at startup and whenever the commit index advances. Next is the
+current-term gate and a fresh read round.
+
+## 2026-12-22 · Task 13a · Metadata state machine (A03, A06, D2, P2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/metadata/state_machine.py` and
+`tests/metadata/test_state_machine.py`. The first run failed collection because
+the module did not exist. No shared contract changed.
+
+`MetadataStateMachine` applies only the next entry. A no-op advances the index.
+A create decides by log order: a saved request ID returns its first outcome, a
+taken filename records `name_conflict`, otherwise the file is inserted as
+`created`. Retries compare filename, size and digest and ignore replicas. A
+reused ID with different input returns `id_reused` without replacing the
+record. The file effect, ledger row and applied index commit in one SQLite
+transaction. `snapshot()` returns the applied index and files sorted by name.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/metadata/test_state_machine.py` — 13 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 186 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no replay driver, read barrier, periodic run loop, live HTTP or Docker
+run yet. A crash inside the transaction is not simulated; restart after commit
+is. Next is replaying committed log entries on restart.
+
+## 2026-12-22 · Task 12b · Majority-based commitment (A03, A06, D2)
+
+The student requested NEXT. The agent extended
+`src/distributedfs/consensus/replication.py` and its tests. Seven tests failed
+first: no current-term no-op was appended and no commit advanced. After the
+change, all 15 in the file pass. No shared contract changed.
+
+`become_leader` now establishes a current-term no-op when the tail is older,
+before any new entry. After each round, `_advance_commit` sorts the peer match
+indexes plus the leader's own tail, takes the majority-th highest, and commits
+it only when it belongs to the current term. A majority-matched old-term entry
+is therefore not committed directly; committing a current-term entry commits
+its whole prefix. Followers receive the new commit index in the next request.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replication.py` — 15 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 173 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no metadata state machine, ordered application, read barrier, periodic
+run loop, live HTTP or Docker run yet. Next is applying one ordered committed
+entry, then the result ledger and restart replay.
+
+## 2026-12-22 · Task 12a · Leader replication state (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/replication.py` and
+`tests/consensus/test_replication.py`. The first test run failed collection
+because the module did not exist. Two later failures exposed a real ordering
+issue: lazy initialization after a local append assumed the new entry was
+already replicated. `become_leader` now initializes before new entries, with a
+conservative from-the-beginning fallback if it was not called. One test also
+used an impossible success reply below its prefix; the clamp is now checked.
+
+`LeaderReplicator` keeps one next and match index per peer for the current
+term. Each round sends at most one AppendEntries per peer, then retries a peer
+after a refusal by backing up one index, never below a known match. Success
+advances match and next, clamped to what the request could have covered. A
+higher term or a rival heartbeat ends the round.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_replication.py` — 11 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 169 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no commitment logic, no current-term no-op, no periodic run loop, no
+live HTTP and no Docker run yet. Next is majority-based commitment.
+
+## 2026-12-22 · Task 11b · AppendEntries receiver (A03, A06, D2)
+
+The student requested NEXT. The agent created
+`src/distributedfs/consensus/append_entries.py` and
+`tests/consensus/test_append_entries.py`. The first test run failed collection
+because the module did not exist. Ruff then reported one unused test import,
+which was removed. No shared contract changed.
+
+`AppendEntriesHandler` runs on the same single worker and lock as the voter.
+It observes the request term first, so a higher term is durable even when the
+prefix does not match. A stale term or a mismatched `(prev_index, prev_term)`
+returns success=false with match_index=0 and edits nothing. Entries must
+continue the verified prefix and cannot exceed the leader's term. The handler
+truncates only a conflicting suffix, appends only indexes beyond the tail, and
+advances commit no further than `prev_index + len(entries)`. Duplicate delivery
+returns the same reply.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_append_entries.py` — 16 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 158 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+There is no leader-side replication state, metadata application, live HTTP or
+Docker run yet. `match_index=0` on failure leaves backtracking to the next
+increment. Next is leader-side next/match indexes, retries and backtracking.
+
+## 2026-12-22 · Task 11a · Durable Raft log (A03, D2)
+
+The student pulled `origin/dev` into `member2` by fast-forward, then requested
+NEXT. The agent created `src/distributedfs/consensus/log.py` and
+`tests/consensus/test_log.py`. The first test run failed collection because the
+module did not exist. No shared contract changed.
+
+`RaftLog` keeps entries and commit progress in one SQLite file. Indexes are
+contiguous from one. Terms cannot decrease along the log. Appends are one
+transaction and validate the whole batch first. Truncation repairs only a
+suffix above the commit index. The commit index is monotonic and bounded by the
+last stored entry. Restart restores the same entries and commit progress.
+Corrupt command JSON and missing metadata raise instead of looking empty.
+
+Host commands in the repository virtual environment:
+
+- `python -m pytest -q -p no:cacheprovider tests/consensus/test_log.py` — 15 passed.
+- `python -m pytest -q -p no:cacheprovider tests/contracts tests/consensus tests/metadata tests/integration/consensus -m "not cluster"` — 142 passed.
+- `python -m ruff check .` and `git diff --check` — passed.
+
+No AppendEntries handler, metadata application, live HTTP or Docker run exists
+yet. The log is a local SQLite store on one worker; it has not been exercised
+across processes. Next is the AppendEntries receiver with prefix matching and
+conflict repair.
 
 ## 2026-12-22 · Task 10 · Leader heartbeats and split-vote recovery (A03, A26, D2)
 

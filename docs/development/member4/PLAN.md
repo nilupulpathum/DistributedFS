@@ -2,15 +2,15 @@
 
 Branch `member4`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Next increment** — Loop 4 (Student-authored core): Student implements placement and distinct receipt verification in `src/distributedfs/replication/`.
+**Next increment** — Loop 5: Implement `Files.create(upload)` in `src/distributedfs/replication/` coordinating validation, `stage_blob`, `Consensus.submit`, and conflict mapping (`name_conflict` / `id_reused` -> 409).
 
 | Loop | Stage | Area | Objective | Dependency | Test and exit condition | Status |
 |---|---|---|---|---|---|---|
 | 1 | 1 | `tests/storage/` | Specify valid, corrupt, boundary (0 B / 64 KiB), and repeated put fixtures | Temporary volume | 9 failing spec tests (`test_storage.py`) + 16 contract tests pass; Ruff clean | Done |
 | 2 | 2 | `src/distributedfs/storage/` | Implement `storage.build`, `storage.count`, and atomic durable `Storage.put` | `Blob`, `StorageAck` | 25 tests pass (`test_storage.py` + contracts); no positive ack for invalid content; identical retry safe | Done |
 | 3 | 2 | `src/distributedfs/storage/`, `tests/storage/` | Verify `Storage.fetch` missing/corrupt detection with explicit fault tests | `FileKey`, `Blob` | 30 tests pass; missing/tampered bytes raise `OperationError(missing/corrupt)` | Done |
-| 4 | 3 | `src/distributedfs/replication/` | Student implements placement and distinct receipt checks | Scripted peers | Duplicate/wrong receipt rejected; `< 2` valid stores -> `insufficient_replicas` | Next |
-| 5 | 4 | `src/distributedfs/replication/` | Coordinate `Files.create`, retries, and conflict mapping | Fake `Consensus` | Only `created` yields success; `name_conflict`/`id_reused` -> 409; orphan hidden | Pending |
+| 4 | 3 | `src/distributedfs/replication/` | Student implements placement and distinct receipt checks | Scripted peers | 37 tests pass; duplicate/wrong receipt rejected; `< 2` valid stores -> `insufficient_replicas` | Done |
+| 5 | 4 | `src/distributedfs/replication/` | Coordinate `Files.create`, retries, and conflict mapping | Fake `Consensus` | Only `created` yields success; `name_conflict`/`id_reused` -> 409; orphan hidden | Next |
 | 6 | 5 | `src/distributedfs/replication/` | Add `Files.list_files` and verified `Files.download` fallback | Frozen `Catalog` | Corrupt first copy skipped; all bad fail visibly | Pending |
 | 7 | 6 | `src/distributedfs/replication/` | Student implements `Files.repair` of missing and damaged copies | Recovery callback, verified source | Third copy restored; no change to committed metadata | Pending |
 | 8 | 6 | `tests/integration/replication/` | Add real-peer integration tests for E0, E5, and E6 | Peer services | Receipts, conflicts, and repair verified across stores | Pending |

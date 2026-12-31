@@ -107,6 +107,124 @@ use a controlled clock and scripted draws. Local checks passed. Viva deferred.
 
 Intended commit — `feat(consensus): send leader heartbeats and retry split votes`
 
+## Task 11a · Durable Raft log
+
+[RaftLog](../../../src/distributedfs/consensus/log.py) stores contiguous entries
+in SQLite with non-decreasing terms and a monotonic commit index. It rejects
+gaps, duplicate indexes, term regressions and truncation at or below the commit
+index. [Tests](../../../tests/consensus/test_log.py) cover restart recovery,
+conflict repair, empty state and corrupt rows. Local checks passed. Viva deferred.
+
+Intended commit — `feat(consensus): persist Raft log entries and commit index`
+
+## Task 11b · AppendEntries receiver
+
+[AppendEntriesHandler](../../../src/distributedfs/consensus/append_entries.py)
+checks the leader term and the `(prev_index, prev_term)` prefix before editing.
+It replaces only a conflicting uncommitted suffix, appends idempotently and
+commits no further than the verified prefix. [Tests](../../../tests/consensus/test_append_entries.py)
+use real SQLite and cover stale terms, higher terms, duplicate delivery, conflict
+repair, committed conflicts and malformed batches. Local checks passed.
+
+Intended commit — `feat(consensus): accept and repair AppendEntries on followers`
+
+## Task 12a · Leader replication state
+
+[LeaderReplicator](../../../src/distributedfs/consensus/replication.py) keeps
+next and match indexes per peer for one leadership. `become_leader` starts after
+the local tail; a refused prefix backs up one entry per round, bounded by the
+known match. Replies are checked against their round term. [Tests](../../../tests/consensus/test_replication.py)
+use scripted AppendEntries replies and real SQLite. Local checks passed.
+
+Intended commit — `feat(consensus): track per-peer replication and backtrack on refusal`
+
+## Task 12b · Majority-based commitment
+
+[LeaderReplicator](../../../src/distributedfs/consensus/replication.py) appends
+one current-term no-op on election and commits the highest entry matched by a
+majority, including the leader itself, only when that entry belongs to the
+current term. [Tests](../../../tests/consensus/test_replication.py) cover the
+current-term gate, self-counting, the three-voter threshold, higher terms and
+commit advertisement. Local checks passed.
+
+Intended commit — `feat(consensus): commit a current-term entry by majority match`
+
+## Task 13a · Metadata state machine
+
+[MetadataStateMachine](../../../src/distributedfs/metadata/state_machine.py)
+applies exactly the next committed entry and commits the file effect, result
+ledger and applied index in one SQLite transaction. First committed name wins;
+retries compare filename, size and digest while ignoring replicas; a reused ID
+with different input returns `id_reused`. [Tests](../../../tests/metadata/test_state_machine.py)
+cover no-ops, conflicts, retries, restart and ordering. Local checks passed.
+
+Intended commit — `feat(metadata): apply ordered entries with a durable result ledger`
+
+## Task 13b · Restart replay
+
+[replay_committed](../../../src/distributedfs/consensus/replay.py) applies log
+entries in order until the applied index meets the durable commit index,
+resuming after restart without reapplying. It never applies the uncommitted
+tail and fails closed on inconsistency. [Tests](../../../tests/consensus/test_replay.py)
+cover ordering, restart resume, ledger survival and missing entries. Local
+checks passed.
+
+Intended commit — `feat(consensus): replay committed log entries on restart`
+
+## Task 14 · Fresh leader reads
+
+[LeaderReader](../../../src/distributedfs/consensus/reads.py) serves a read only
+when this leader has committed a current-term entry, confirms a fresh majority
+for this request, and applies through commit before returning the catalog.
+[Tests](../../../tests/consensus/test_reads.py) cover the gate, quorum thresholds
+for three and five voters, step-down mid-round and fresh second reads. Local
+checks passed.
+
+Intended commit — `feat(consensus): serve reads only after a fresh majority round`
+
+## Task 15 · Leader submit path
+
+[LeaderSubmitter](../../../src/distributedfs/consensus/submissions.py) appends
+one command entry, replicates it through [LeaderReplicator](../../../src/distributedfs/consensus/replication.py),
+commits by majority, applies through the state machine and returns the ledger
+result. `become_leader` is idempotent within a term and the state machine gained
+`result_for`. [Tests](../../../tests/consensus/test_submission.py) cover creation,
+quorum loss and retry, conflicts, reused IDs, step-down and concurrency. Local
+checks passed.
+
+Intended commit — `feat(consensus): submit commands through replication and application`
+
+## Task 16 · Service factory, run loop and progress
+
+[build](../../../src/distributedfs/consensus/service.py) returns
+`(RaftRPC, Consensus, run, progress)`. `ConsensusService` owns every component on
+one SQLite worker, replays at construction, and `run()` drives election polling,
+leader replication and replay until cancelled. [Tests](../../../tests/consensus/test_service.py)
+cover the factory, election to a committed leader, submit/read through the built
+service, startup replay and cancellation. Local checks passed.
+
+Intended commit — `feat(consensus): expose the service factory, run loop and progress`
+
+## Task 17 · Integrated three-voter E1/E2
+
+[Cluster tests](../../../tests/integration/consensus/test_cluster.py) run three
+built services delivering vote/append RPCs to each other in process. They show
+one settled leader, a committed write surviving leader crash and replacement, a
+restarted node catching up after healing, and an isolated old leader refusing
+reads. Local checks passed.
+
+Intended commit — `test(consensus): demonstrate leader uniqueness and recovery across three voters`
+
+## Task 18 · Five-voter demonstration check
+
+The [cluster harness](../../../tests/integration/consensus/test_cluster.py) now
+accepts a profile. At five voters it settles a leader, commits on all five,
+isolates the leader and crashes a follower, then elects and commits through
+the remaining three before healing and restarting the crashed voter. Local
+checks passed repeatedly.
+
+Intended commit — `test(consensus): demonstrate five-voter majority and recovery`
+
 ## Approved sequence
 
 Week 1 covers persistence, elections, log matching and initial application.
@@ -130,6 +248,6 @@ Use one observable change per loop. Split multi-part stages before starting them
 
 ## Checkpoints
 
-Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. Next cover AppendEntries processing and log replication.
+Apply [phase gates](../../DEVELOPMENT_WORKFLOW.md) to each stage. Wait for a separate NEXT for each subsequent loop. All six stages are implemented; next cover the final verification pass and then viva preparation.
 
 Integration suite — `tests/integration/consensus/`. Record the real consumer, dev revision and evidence in [progress](PROGRESS.md). Keep student explanations in [viva notes](VIVA_NOTES.md).

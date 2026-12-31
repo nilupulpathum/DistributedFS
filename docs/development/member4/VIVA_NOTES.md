@@ -41,3 +41,15 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 - **Q3**: How does distinguishing `missing` (404) from `corrupt` (502) in `Storage.fetch` help `Files.download` and `Files.repair` in Stage 5 and Stage 6?
   - **Student answer**: Missing (404) means the file does not exist on that node; corrupt (502) means it exists but is damaged. This helps replication identify the problem and try another healthy replica to download or repair the file.
   - **Agent feedback**: Accurate. Enables accurate fault accounting (e.g., bad hashes in E6) while falling back to healthy stores.
+
+## Loop 4 · Placement & distinct receipt verification (`src/distributedfs/replication/placement.py`)
+
+- **Q1**: Why do two valid `StorageAck`s from `stage_blob` still fail to prove that a file is committed and visible to clients?
+  - **Student answer**: Because `StorageAck` only proves two storage nodes stored the file; it does not prove metadata was committed through `Consensus.submit`. Storage success does not mean metadata commit success.
+  - **Agent feedback**: Accurate. Receipts prove staging only; visibility requires Raft quorum commitment and ordered state-machine application.
+- **Q2**: Why does `stage_blob` check `ack.node == peer` in addition to deduplicating `valid_nodes` in a `set`?
+  - **Student answer**: `ack.node == peer` verifies the acknowledgement came from the contacted node, while the `set` prevents counting one node multiple times. Without the equality check, a store could return an ack claiming to be another node.
+  - **Agent feedback**: Accurate. Both checks together prevent spoofing and duplicate counting.
+- **Q3**: If `stage_blob` succeeds on two stores (`storage-1`, `storage-3`) and then `Consensus.submit` fails or times out, what happens to the staged blobs on those two stores?
+  - **Student answer**: The blobs remain on `storage-1` and `storage-3` as orphaned data—physically stored, not registered in metadata, and invisible to clients.
+  - **Agent feedback**: Accurate. In DistributedFS's bounded design, orphans are retained (no distributed delete/cleanup), and retrying the same `request_id` and bytes safely re-stages/re-submits.
