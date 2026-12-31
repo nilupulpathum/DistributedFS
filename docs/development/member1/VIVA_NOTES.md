@@ -74,6 +74,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 3c — missing message endpoints
+
+**Questions and student answers (2026-12-30)**
+
+1. **Why correlate endpoints by message ID?** Message IDs identify the same message at both nodes. Wall clocks can be skewed, and node ID alone cannot identify a send/receive pair.
+2. **Why pair by the smaller endpoint count?** One-to-one matching preserves duplicates; surplus sends or receives show an unmatched endpoint, including a duplicate send or missing receive.
+3. **Why ignore local records with no message ID?** They do not represent a message exchange and have no remote endpoint to match.
+
+**Feedback:** Correct. The helper uses message IDs to correlate endpoints and reports multiplicity differences without treating wall-time order as evidence. The test covers one complete pair, duplicate send, send-only and receive-only IDs, and a local event. It does not prove that an endpoint was lost on the network; it identifies incomplete evidence in the supplied trace. Output ordering across different unmatched IDs is unspecified.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.

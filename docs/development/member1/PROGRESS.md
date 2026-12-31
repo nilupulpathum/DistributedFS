@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c and 3a are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a` and `479c84c`. Loop 3b is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a and 3b are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c` and `3ec55c3`. Loop 3c is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -87,6 +87,22 @@ Branch `member1`. Loops 1, 2a, 2b, 2c and 3a are committed and pushed as `e35087
 - **Viva:** Student's explanations and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: order events by Lamport stamp`.
 - **Next:** Detect missing send/receive endpoints in loop 3c.
+- **Commit / push:** `3ec55c3 feat: order events by Lamport stamp`; pushed to `origin/member1` after explicit approval.
+
+## Loop 3c — missing message endpoints
+
+- **Date / requirement:** 2026-12-30; A02.
+- **Acceptance:** Given one complete pair, a duplicate send for that ID, a send-only message ID, a receive-only message ID and a local event, return only surplus or unmatched message endpoints.
+- **Files:** Modified `src/distributedfs/observability/__init__.py`; created `tests/observability/test_missing_endpoints.py`; updated this plan and progress.
+- **Student contribution:** Implemented `missing_endpoints(events)` using per-message send and receive lists, one-to-one count pairing and surplus reporting. The agent supplied the focused regression and reviewed the implementation.
+- **Dependency / interface:** Existing `EventRecord`; owned helper `observability.missing_endpoints(events)`. No shared contract change. Input records are not mutated.
+- **Design:** Ignore local events without message IDs; correlate by message ID rather than wall time; retain duplicate endpoints and report the count difference.
+- **Failure encountered:** The initial implementation did not retain duplicate endpoint multiplicity. The duplicate-send regression exposed it; the student updated the helper to keep endpoint lists.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/observability/test_missing_endpoints.py` — 1 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 32 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/observability tests/observability` — passed. `git diff --check` — passed.
+- **Test limits:** The synthetic test verifies a complete pair, duplicate send, send-only ID, receive-only ID and ignored local record. It does not test cross-process event writers, malformed records or real network loss. Output ordering across distinct unmatched message IDs is unspecified.
+- **Viva:** Student answered three questions and confirmed understanding; recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: detect incomplete message pairs`.
+- **Next:** Commit after reviewing and staging the owned diff; loop 3d compares logical order against a skewed physical-time baseline.
 
 ## Resume
 
