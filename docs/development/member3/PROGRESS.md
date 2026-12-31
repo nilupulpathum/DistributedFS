@@ -1,6 +1,19 @@
 # Member 3 · Progress
 
-Branch `member3`. Phase 0 pending. No member implementation, integration result or push decision is recorded. Initial proposal — Test identity, profile and timeout configuration against the actual Compose service names.
+Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push decision pending at commit time (see last entry). No integration result yet — Docker not installed on this laptop.
+
+## Loop 1.1 — 2026-12-31 · Phase 1 · Runtime identity/timeout validation
+
+- **Requirement:** A08–A10, A14–A15 (identity/profile groundwork); Stage 1 exit: reject missing/mismatched identity before serving.
+- **Acceptance test:** `tests/runtime/test_config.py` — red first (`ModuleNotFoundError: distributedfs.runtime.config`), then green.
+- **Files:** `src/distributedfs/runtime/config.py` (`NodeConfigError`, `validate_node_config`, `load_node_config`), `tests/runtime/test_config.py` (21 tests), this journal + `PLAN.md`/`VIVA_NOTES.md`.
+- **Student contribution:** approved plan, sent NEXT, chose to close with viva answers postponed (recorded pending in viva notes — catch-up required before Stage 3 core work). Agent scaffolding/tests only, per `AGENTS.md`; no core suspicion/recovery algorithm involved.
+- **Design decision:** ordering checks (`heartbeat < election_min < election_max`, `heartbeat < suspect < down`, `rpc < client`) live in `runtime/`, not shared `NodeConfig` (M1-owned frozen contract; would need a contract-change request). Fail closed with the offending values in the error.
+- **Failures encountered:** expected red import error; pre-existing starter failure `test_opt_in_hook_blocks_cross_owner_commit` (30 passed/1 failed full suite — temp repo without `.venv`, hook falls back to the Windows `python` stub; shared tooling, not Member-3 paths, flagged not fixed). Docker absent: `docker compose ...` not run.
+- **Commands/results (actual):** `.venv\Scripts\python.exe -m pytest -q tests/runtime/test_config.py` → 21 passed; `... tests/contracts tests/fault_tolerance tests/networking tests/runtime tests/integration/lifecycle -m "not cluster"` → 37 passed; `ruff check src/distributedfs/runtime tests/runtime` → clean; `pip check` → no broken requirements.
+- **Mocked dependencies:** none — real `config/*.json` profiles and real `compose.yaml` parsed in tests.
+- **Integration owner:** Member 3 (runtime). Evidence: test output above; no container evidence.
+- **Next task:** Loop 1.2 — wire loader into `runtime/__main__.py` (`DFS_NODE`/`DFS_CONFIG`, fail before serving).
 
 ## Resume
 

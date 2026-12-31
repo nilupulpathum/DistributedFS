@@ -1,8 +1,10 @@
 # Member 3 plan · Fault tolerance and Docker runtime
 
-Branch `member3`. Seeded backlog, no development loops completed. On first use inspect the repository and refine this into your own small feature plan. Preserve [role boundaries](../../OWNERSHIP.md).
+Branch `member3`. Loop 1.1 completed locally (push pending student permission; viva answers pending — see [viva notes](VIVA_NOTES.md)). Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Next increment** — Test identity, profile and timeout configuration against the actual Compose service names.
+**Completed** — Loop 1.1: identity, profile and timeout invariants against the actual Compose service names (`runtime/config.py`, `validate_node_config`/`load_node_config`; commit `feat(runtime): validate node identity and timeout invariants`).
+
+**Next increment (1.2)** — Wire the loader into the runtime entry point: read `DFS_NODE`/`DFS_CONFIG`, fail with `NodeConfigError` before serving, keep the deliberate starter exit after successful validation until services exist.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
