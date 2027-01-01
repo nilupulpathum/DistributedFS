@@ -146,6 +146,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 4c3 — bounded upload timeout retry
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why retry after timeout?** A timeout means no response arrived; it does not prove the server rejected or failed to commit the upload. A same-voter retry can recover from transient delay or a lost response.
+2. **Why preserve request identity and bytes?** Stable request UUID and exact payload let the service deduplicate or return the original committed result; the same trace ID correlates both attempts.
+3. **Why report unknown after a second timeout?** The client still cannot know whether commit occurred. A single retry and the shared cycle deadline bound attempts and time without falsely claiming success or failure.
+
+**Feedback:** Correct. MockTransport verifies same body/trace ID on retry and the one-retry limit. Actual server deduplication, live network timing, and M4 integration remain unverified.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.

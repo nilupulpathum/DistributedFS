@@ -162,27 +162,41 @@ def upload_file(path: Path, api_client: httpx.Client) -> ApplyResult:
     deadline = time.monotonic() + DEFAULT_TIMEOUT_SECONDS
     body = upload.model_dump_json()
     headers = {"content-type": "application/json", "x-trace-id": str(trace_id)}
+    timeout_retry_node: str | None = None
+    timeout_retry_used = False
 
-    while len(attempted) < len(candidates):
-        if current in attempted:
-            current = next((node for node in candidates if node not in attempted), "")
-        if not current:
-            break
+    while len(attempted) < len(candidates) or timeout_retry_node is not None:
+        if timeout_retry_node is not None:
+            current = timeout_retry_node
+            timeout_retry_node = None
+        else:
+            if current in attempted:
+                current = next(
+                    (node for node in candidates if node not in attempted), ""
+                )
+            if not current:
+                break
+            attempted.add(current)
 
-        attempted.add(current)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise OperationError(
                 ErrorResponse(code="timeout", detail="Upload attempt cycle timed out")
             )
+        remaining_voters = len(candidates) - len(attempted)
+        remaining_slots = remaining_voters + 1 + (0 if timeout_retry_used else 1)
         try:
             response = api_client.post(
                 f"{voter_urls[current]}/files",
                 content=body,
                 headers=headers,
-                timeout=remaining,
+                timeout=min(remaining, remaining / remaining_slots),
             )
         except httpx.TimeoutException as exc:
+            if not timeout_retry_used and time.monotonic() < deadline:
+                timeout_retry_used = True
+                timeout_retry_node = current
+                continue
             raise OperationError(
                 ErrorResponse(code="timeout", detail="Upload outcome is unknown")
             ) from exc

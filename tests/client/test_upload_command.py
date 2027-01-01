@@ -225,3 +225,69 @@ def test_configured_voter_urls_uses_selected_profile(monkeypatch) -> None:
         "metadata-2": "http://127.0.0.1:8002",
         "metadata-3": "http://127.0.0.1:8003",
     }
+
+
+def test_upload_retries_one_timeout_with_same_request_identity(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    source = tmp_path / "retry.txt"
+    source.write_bytes(b"retry these exact bytes")
+    request_id = UUID("55555555-5555-4555-8555-555555555555")
+    trace_id = UUID("66666666-6666-4666-8666-666666666666")
+    ids = iter((request_id, trace_id))
+    monkeypatch.setattr(cli, "uuid4", lambda: next(ids))
+    monkeypatch.setattr(
+        cli,
+        "configured_voter_urls",
+        lambda: {"metadata-1": "http://127.0.0.1:8001"},
+        raising=False,
+    )
+    requests: list[tuple[bytes, str, int | None]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(
+            (request.content, request.headers["x-trace-id"], request.url.port)
+        )
+        if len(requests) == 1:
+            raise httpx.ReadTimeout("simulated timeout", request=request)
+        return _created_response(Upload.model_validate_json(request.content))
+
+    with httpx.Client(
+        transport=httpx.MockTransport(respond), base_url="http://127.0.0.1:8001"
+    ) as client:
+        exit_code = main(["upload", str(source)], api_client=client)
+
+    assert exit_code == 0
+    assert len(requests) == 2
+    assert requests[0] == requests[1]
+    assert requests[0][1] == str(trace_id)
+    assert requests[0][2] == 8001
+    assert capsys.readouterr().out
+
+
+def test_upload_stops_after_second_timeout_with_unknown_outcome(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    source = tmp_path / "unknown.txt"
+    source.write_bytes(b"outcome may be unknown")
+    monkeypatch.setattr(
+        cli,
+        "configured_voter_urls",
+        lambda: {"metadata-1": "http://127.0.0.1:8001"},
+        raising=False,
+    )
+    attempts = 0
+
+    def timeout(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ReadTimeout("simulated timeout", request=request)
+
+    with httpx.Client(
+        transport=httpx.MockTransport(timeout), base_url="http://127.0.0.1:8001"
+    ) as client:
+        exit_code = main(["upload", str(source)], api_client=client)
+
+    assert exit_code == 1
+    assert attempts == 2
+    assert '"code":"timeout"' in capsys.readouterr().err

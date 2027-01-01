@@ -2,7 +2,7 @@
 
 Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is locally validated. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Current increment** — Retry an ambiguous upload timeout within the client deadline while preserving request ID, trace ID, and payload.
+**Current increment** — Implement `list` with a validated GET `/files` response and explicit API errors.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is 
 | 4b | `src/distributedfs/client/` | Implement `status` | Mock API and ErrorResponse | Complete: GET `/status`; validate and print `ClusterStatus` or report API error/timeout |
 | 4c1 | `src/distributedfs/client/` | Build one validated upload request | Mock API, temporary source, fixed UUIDs | Complete: bound source read to 64 KiB + 1, POST contract payload, verify created result and explicit API errors |
 | 4c2 | `src/distributedfs/client/` | Follow configured leader hints | Mock API and ErrorResponse | Complete: follow only configured voter IDs; try each voter at most once within the attempt-cycle deadline |
-| 4c3 | `src/distributedfs/client/` | Retry an ambiguous upload timeout | Mock API and ErrorResponse | Retry with the same request ID, trace ID and payload within the client deadline |
+| 4c3 | `src/distributedfs/client/` | Retry an ambiguous upload timeout | Mock API and ErrorResponse | Complete: retry one timeout with the same request ID, trace ID and payload; stop after a second timeout or deadline |
 | 4d | `src/distributedfs/client/` | Implement `list` | Mock API and ErrorResponse | GET `/files`; print verified catalog or report API error |
 | 4e | `src/distributedfs/client/` | Implement `download` | Mock API, ErrorResponse, temporary output | GET `/files/{filename}`; verify bytes and handle damaged data or unwritable output |
 | 5 | `scripts/workload.py` | Drive two writers with a common start barrier | CLI fixture | Both timestamped outcomes retained including read values |
@@ -47,6 +47,8 @@ Loop 3c acceptance test: include one complete pair, a duplicate send for that ID
 Loop 3d is validated with intended subject `test: compare logical and wall trace order`. The paired fixture has a negative receive-minus-send wall delta, but `order_events()` keeps send before receive with a positive logical delta.
 
 Loop 4a is validated with intended subject `feat: parse client commands`. Loop 4b is validated with intended subject `feat: add status CLI command`, using the existing GET `/status` interface. Upload is split into 4c1 request construction, 4c2 configured leader hints and 4c3 timeout retry.
+
+Loop 4c2 is validated with intended subject `feat: follow configured upload leader hints`. Loop 4c3 adds one bounded timeout retry; next is loop 4d, `list`.
 
 **Initial dependency strategy** — Use a fake wall and monotonic source, fixed UUIDs, a temporary event sink and HTTPX MockTransport returning a leader hint, timeout and committed result.
 

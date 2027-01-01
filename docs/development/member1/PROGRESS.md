@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d, 4a, 4b and 4c1 are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360`, `443bddd`, `59e7630` and `23f8e0d`. Loop 4c2 is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d, 4a, 4b, 4c1 and 4c2 are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360`, `443bddd`, `59e7630`, `23f8e0d` and `380c2d3`. Loop 4c3 is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -180,7 +180,23 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d, 4a, 4b and 4c1 are commit
 - **Test limits:** MockTransport only. No live M4 integration, voter availability behavior, or timeout retry was exercised. Tests verify profile voter selection, configured/unconfigured hints, stable body and trace header, and bounded visits.
 - **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: follow configured upload leader hints`.
+- **Commit / push:** `380c2d3 feat: follow configured upload leader hints`; pushed to `origin/member1` after explicit approval.
 - **Next:** Retry one ambiguous timeout with the same UUID, trace ID and bytes in loop 4c3.
+
+## Loop 4c3 — bounded upload timeout retry
+
+- **Date / requirement:** 2027-01-01; A11/A13/P3.
+- **Acceptance:** A first mocked timeout retries the same voter once with byte-identical body and identical trace ID, then accepts a valid created result. A second timeout returns an explicit timeout/unknown outcome and makes no third attempt.
+- **Files:** Modified `src/distributedfs/client/cli.py` and `tests/client/test_upload_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored retry logic and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing HTTPX, `Upload`, `ApplyResult` and `ErrorResponse`; same POST `/files`. No shared contract or dependency change.
+- **Design:** Allow one retry of a timeout on the same voter. Reuse the once-built request UUID, trace UUID, and serialized body. Divide the current cycle budget across untried voters and the one retry; stop with outcome unknown if the retry also times out or the deadline expires.
+- **Failure encountered:** The initial timeout tests failed because the client immediately returned an unknown outcome after one timeout. Added one same-voter retry and a second-timeout stop condition.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_upload_command.py tests/client/test_status_command.py tests/client/test_cli_parser.py` — 19 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 52 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** MockTransport raises timeouts immediately; no real elapsed-time measurement, live M4 service, or server-side idempotency ledger was exercised. Tests verify exact request repetition and one-retry termination.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: retry upload once after timeout`.
+- **Next:** Implement `list` using GET `/files` in loop 4d.
 
 ## Resume
 
