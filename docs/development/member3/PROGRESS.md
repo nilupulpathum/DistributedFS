@@ -176,6 +176,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 4.3 — partition matching (transport level).
 
+## Loop 4.4 — 2027-01-01 · Phase 4 · Transport skew fault
+
+- **Requirement:** A12/A02 groundwork, E3 setup; Stage 4 fourth kind (skew) + clear.
+- **Acceptance test:** `tests/networking/test_skew_fault.py` — red first (`unexpected keyword 'wall_now'`), then green with fixed injected wall clock (exact ± offsets asserted, no real-time flakiness).
+- **Files:** `networking/transport.py` (`wall_now` injection, `_wall_offset_ms`, offset only in `_record` wall field), test (3), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.4` (viva deferred); also answered push-size query: Loop 4.3 commit = 115 insertions/3 deletions (code+tests 91/2, docs 24/1).
+- **Design decision:** skew offsets emitted wall timestamps only — monotonic_ns, deadlines, timers, and traffic success untouched; M1's real Clock/Events must apply the same offset at integration (noted).
+- **Commands/results (actual):** skew+networking → 29 passed; member-3 suite + contracts → 99 passed; Ruff clean.
+- **Mocked dependencies:** fixed wall_now lambda, FakeSleep, mock HTTP.
+- **Integration owner:** Member 3 (transport); M1 events integration pending.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.1 — FastAPI runtime assembly foundations (doubles first).
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

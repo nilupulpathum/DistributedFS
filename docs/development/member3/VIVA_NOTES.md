@@ -109,3 +109,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. A partition rule on *one* node only cuts its outbound traffic. Trace what a full E2 minority/majority split requires across all eight nodes, and why one-directional installs would corrupt the evidence.
 2. Partition and drop both fail `unavailable` with nothing sent — why keep them as distinct kinds at all? What different experiment does each represent?
 3. Admin routes must stay reachable during a partition (to clear it). Why does outbound-only matching guarantee that, and where must the Stage-5 route layer be careful not to break it?
+
+## Loop 4.4 — skew fault (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–4.4 (42 questions). Must clear before final sign-off.
+
+1. Skew shifts wall timestamps but traffic/timers are unaffected — trace exactly which E3 observations this enables (inversions) and why monotonic durations stay honest.
+2. Why must skew never touch `monotonic_ns` or deadlines? What false evidence would a shifted monotonic clock create in E1/E4 timing?
+3. The offset lives in transport `_record`. When M1's real Events lands, where else must the same offset apply, and what breaks if only one place applies it?

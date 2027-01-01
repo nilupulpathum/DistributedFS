@@ -14,7 +14,7 @@ with delay (Loop 4.1): matching outbound calls sleep
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 from uuid import UUID, uuid4
 
@@ -43,6 +43,7 @@ class EnvelopeTransport:
         faults: FaultControl,
         http_client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        wall_now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         # reuse Loop 1.1 startup policy: refuse to build for a node that is
         # not a member of the loaded profile
@@ -54,6 +55,12 @@ class EnvelopeTransport:
         self._faults = faults
         self._http_client = http_client
         self._sleep = sleep
+        self._wall_now = wall_now
+
+    def _wall_offset_ms(self) -> int:
+        """Installed skew offset, or 0 for faults doubles without it."""
+        offset_for = getattr(self._faults, "wall_offset_ms", None)
+        return offset_for() if callable(offset_for) else 0
 
     def _record(self, kind: str, action: str, trace_id: UUID,
                 message_id: UUID, logical: int) -> None:
@@ -64,7 +71,9 @@ class EnvelopeTransport:
             kind=kind,  # type: ignore[arg-type]  # kind is "send"/"receive" here
             action=action,
             logical=logical,
-            wall=datetime.now(UTC),
+            # skew fault (4.4) offsets ONLY the wall timestamp; monotonic
+            # readings and every timer derived from them are untouched
+            wall=self._wall_now() + timedelta(milliseconds=self._wall_offset_ms()),
             monotonic_ns=time.monotonic_ns(),
         ))
 
@@ -194,7 +203,8 @@ def build_transport(node: NodeId, config: NodeConfig, clock: Clock, events: Even
                     faults: FaultControl,
                     http_client: httpx.AsyncClient | None = None,
                     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                    wall_now: Callable[[], datetime] = lambda: datetime.now(UTC),
                     ) -> EnvelopeTransport:
-    """Factory from INTERFACES.md; ``http_client``/``sleep`` are injection points."""
+    """Factory from INTERFACES.md; client/sleep/wall_now are injection points."""
     return EnvelopeTransport(node, config, clock, events, faults,
-                             http_client=http_client, sleep=sleep)
+                             http_client=http_client, sleep=sleep, wall_now=wall_now)
