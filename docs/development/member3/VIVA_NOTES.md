@@ -149,3 +149,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Only `created` is a 200 from POST /files; conflicts are bare 409. Why must a replayed identical create return the *original* result shape, and who guarantees that (runtime or M4)?
 2. Oversized is rejected from the declared `size` field before M4 verifies bytes/digest. What could a lying client still force, and where is the real byte bound enforced?
 3. Catalog sorting at the M3 boundary vs trusting M4's order: which owner should guarantee the contract, and what breaks if tests only use a well-ordered double?
+
+## Loop 5.5 — node assembly (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.5 (57 questions). Must clear before final sign-off.
+
+1. `aclose()` cancels the consensus task and suppresses only `CancelledError`. Why must shutdown await cancellation completion rather than fire-and-forget, and what leaks otherwise?
+2. Absent peer factories mean routes are *unregistered* (404), not stubbed successes. Why is honest absence safer for integration evidence?
+3. `__main__` discovers factories dynamically instead of importing peer packages at module top. What breaks at import time on an unsynced branch if you do the naive import?

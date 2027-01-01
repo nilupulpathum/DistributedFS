@@ -203,6 +203,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 5.4 — public `/files` routes to Files double.
 
+## Loop 5.5 — 2027-01-01 · Phase 5 · Node assembly + serve
+
+- **Requirement:** A08/A10/A14; Stage 5 assembly slice (factories injected until dev sync).
+- **Acceptance test:** `tests/runtime/test_assembly.py` — red first (module missing), then green incl. real TCP uvicorn serve on ephemeral port and clean shutdown.
+- **Files:** `src/distributedfs/runtime/assembly.py` (`build_runtime`, `RuntimeBundle.start/aclose`, `serve`, `discover_factories`), `runtime/__main__.py` (discover→serve or honest starter exit), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close` (viva deferred).
+- **Design decision:** composition over hard imports (optional factories degrade to unregistered routes, never fake success); bundle owns consensus task + HTTP client with idempotent close; __main__ starter exit preserved pre-sync so Loop 1.2 tests still pin fail-closed config behaviour.
+- **Commands/results (actual):** assembly+entrypoint → 10 passed; member-3 suite + contracts → 129 passed; Ruff clean. Docker not run (absent).
+- **Mocked dependencies:** fake consensus/files/storage factories, FakeClock/Events; real uvicorn TCP serve.
+- **Integration owner:** Member 3; real factories pending dev sync (next increment).
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.6 — supervised sync of origin/dev (peer factories).
+
 ## Loop 5.4 — 2027-01-01 · Phase 5 · Public /files routes
 
 - **Requirement:** A01/A10 client surface; Stage 5 fourth slice.
