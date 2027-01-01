@@ -85,6 +85,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending), now including the authorship-conflict question — see viva notes.
 - **Next task:** Loop 3.2 — `SUSPECTED → DOWN` after `down_ms`.
 
+## Loop 3.2 — 2027-01-01 · Phase 3 · HealthMonitor SUSPECTED → DOWN
+
+- **Requirement:** A04/D3; Stage 3 second exit — DOWN only after `down_ms` silence, boundaries pinned.
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` (+1) — red first (`SUSPECTED != DOWN` past down_ms), then green. Boundary: `== down_ms` ⇒ SUSPECTED, `+1ns` ⇒ DOWN.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (`_down_ns`, three-way evaluate), test, records. `AGENTS.md` (unstaged shared edit) excluded as in 3.1.
+- **Student contribution:** sent NEXT, then `close 3.2` (viva deferred). Agent implementation per updated AGENTS, as recorded in 3.1.
+- **Design decision:** stateless classification kept for this loop; known consequence — renewed contact snaps straight to ALIVE — explicitly deferred to 3.3 RECOVERING, which needs last-reported-state tracking.
+- **Commands/results (actual):** health tests → 5 passed; member-3 suite + contracts → 63 passed; Ruff clean.
+- **Mocked dependencies:** none (injected monotonic times).
+- **Integration owner:** Member 3; probing loop Stage 5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.3 — RECOVERING on renewed contact after SUSPECTED/DOWN.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

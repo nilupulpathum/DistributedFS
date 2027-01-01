@@ -49,6 +49,22 @@ def test_renewed_contact_before_threshold_keeps_peer_alive():
     assert states(monitor, 2 * SUSPECT_NS + 1)["storage-1"] == "SUSPECTED"
 
 
+DOWN_NS = CONFIG.down_ms * 1_000_000
+
+
+def test_peer_becomes_down_only_after_down_interval():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    for peer in PEERS[1:]:
+        monitor.observe(peer, DOWN_NS + 1)
+    # boundary: exactly down_ms of silence is still SUSPECTED (strict >)
+    assert states(monitor, DOWN_NS)["metadata-2"] == "SUSPECTED"
+    # 1ns past down_ms: DOWN; freshly renewed peers remain ALIVE
+    now = states(monitor, DOWN_NS + 1)
+    assert now["metadata-2"] == "DOWN"
+    assert all(now[p] == "ALIVE" for p in PEERS[1:])
+
+
 def test_observe_rejects_unknown_and_self_peers():
     monitor = HealthMonitor("metadata-1", CONFIG)
     with pytest.raises(ValueError):

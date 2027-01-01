@@ -4,8 +4,8 @@ Health is local, advisory suspicion only: it never votes, never changes
 membership, and never uses wall-clock time. A peer with no observed
 contact is ALIVE (no timer runs before first contact); once observed, a
 peer becomes SUSPECTED iff the silence since last contact strictly
-exceeds ``suspect_ms``. DOWN and RECOVERING transitions land in later
-loops (3.2/3.3).
+exceeds ``suspect_ms``, and DOWN iff the silence strictly exceeds
+``down_ms``. RECOVERING on renewed contact lands in Loop 3.3.
 """
 from distributedfs.common.models import NodeConfig, NodeHealth, NodeId
 from distributedfs.runtime.config import validate_node_config
@@ -21,6 +21,7 @@ class HealthMonitor:
             peer for peer in config.metadata + config.storage if peer != node
         )
         self._suspect_ns = config.suspect_ms * 1_000_000
+        self._down_ns = config.down_ms * 1_000_000
         self._last_contact_ns: dict[str, int | None] = {
             peer: None for peer in self._peers
         }
@@ -31,17 +32,18 @@ class HealthMonitor:
         self._last_contact_ns[peer] = now_ns
 
     def evaluate(self, now_ns: int) -> tuple[NodeHealth, ...]:
-        return tuple(
-            NodeHealth(
-                node=peer,
-                state=(
-                    "SUSPECTED"
-                    if last is not None and now_ns - last > self._suspect_ns
-                    else "ALIVE"
-                ),
-            )
-            for peer, last in self._last_contact_ns.items()
-        )
+        result: list[NodeHealth] = []
+        for peer, last in self._last_contact_ns.items():
+            if last is None:
+                state = "ALIVE"
+            elif now_ns - last > self._down_ns:
+                state = "DOWN"
+            elif now_ns - last > self._suspect_ns:
+                state = "SUSPECTED"
+            else:
+                state = "ALIVE"
+            result.append(NodeHealth(node=peer, state=state))
+        return tuple(result)
 
 
 def build_health_monitor(node: NodeId, config: NodeConfig) -> "HealthMonitor":

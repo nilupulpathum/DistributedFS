@@ -53,3 +53,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why must suspicion use injected *monotonic* time only — what breaks if wall-clock timestamps were compared across a clock skew (E3)?
 2. Defend the boundary: silence `== suspect_ms` is ALIVE, `+1ns` is SUSPECTED. What happens at exactly one missed heartbeat, and why is that SAFE rather than just slow?
 3. **Authorship conflict:** the working-tree `AGENTS.md` removed the student-authored-core rule while the protocol/prompt kept it, and the agent ultimately wrote this mechanism at your repeated request. How will you defend this code as your own contribution in the viva — what can you explain, and what must you still be able to reproduce/justify?
+
+## Loop 3.2 — DOWN transition (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–3.2 (21 questions). Must clear before final sign-off.
+
+1. Why two thresholds (`suspect`, `down`) instead of one binary alive/dead cutoff? What different decisions do SUSPECTED vs DOWN license?
+2. At exactly `down_ms` of silence the peer is SUSPECTED, not DOWN — defend strict `>` again at this boundary, in terms of a false-DOWN cost.
+3. `evaluate` is stateless, so renewed contact snaps DOWN → ALIVE today. Why is that wrong for rejoin safety, and what state must 3.3 add?
