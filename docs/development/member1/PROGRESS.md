@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c and 3d are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023` and `500b360`. Loop 4a is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d, 4a, 4b, 4c1 and 4c2 are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360`, `443bddd`, `59e7630`, `23f8e0d` and `380c2d3`. Loop 4c3 is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -134,6 +134,69 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c and 3d are committed and pushe
 - **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: parse client commands`.
 - **Next:** Implement `status` against a mock API for GET `/status`.
+
+## Loop 4b — status command
+
+- **Date / requirement:** 2026-12-31; A11/A13.
+- **Acceptance:** With HTTPX MockTransport, GET `/status` returns a validated `ClusterStatus` printed as JSON and exit 0; an API `ErrorResponse` and a timeout print structured error JSON and exit nonzero.
+- **Files:** Modified `src/distributedfs/client/cli.py`; added `src/distributedfs/client/__main__.py` and `tests/client/test_status_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored the status handler and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing HTTPX dependency, `ClusterStatus`, `ErrorResponse`, and GET `/status`. Default host endpoint follows the interface mapping at `http://127.0.0.1:8001`; default timeout is 5 seconds. No shared contract or dependency change.
+- **Design:** Validate public response bodies against shared models; emit the validated status as JSON. Convert HTTP timeout/request failures and invalid payloads to explicit `OperationError` values. Use an import guard in `__main__` so test discovery does not execute the command.
+- **Failure encountered:** Initial focused tests failed because `main` was absent. The first full suite then found that importing `client.__main__` ran argparse during collection; adding the standard module guard resolved it.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_status_command.py tests/client/test_cli_parser.py` — 10 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 43 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `docker compose run --rm --no-deps metadata-1 python -m distributedfs.client --help` — passed. `git diff --check` — passed.
+- **Test limits:** Mocked response and timeout only. No live metadata node, server-side status calculation, actual network, or cross-voter comparison was exercised. The command makes one local status request and does not follow the returned leader hint.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: add status CLI command`.
+- **Next:** Implement upload using POST `/files`, bounded leader hints and the same UUID across timeout retry.
+
+## Loop 4c1 — single-attempt upload request
+
+- **Date / requirement:** 2027-01-01; A11/A13/P3.
+- **Acceptance:** A temporary local file creates one typed `Upload` POST to `/files`; body contains basename, byte count, SHA-256 and padded base64, with request UUID and trace header. A matching created `ApplyResult` prints as JSON; API conflict and oversized input return errors, with oversized data never sent.
+- **Files:** Modified `src/distributedfs/client/cli.py`; created `tests/client/test_upload_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored the upload path and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing `Upload`, `ApplyResult`, `ErrorResponse`, `MAX_BYTES`, HTTPX and POST `/files`. Filename comes from the local basename. No shared contract or dependency change.
+- **Design:** Read at most `MAX_BYTES + 1`, reject oversized bytes, create one request/trace ID pair, validate the server result and require matching request/file identity and digest. This increment sends one attempt only.
+- **Failure encountered:** Initial focused tests showed the upload command was still unimplemented; implementation added the request path and explicit error handling.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_upload_command.py tests/client/test_status_command.py tests/client/test_cli_parser.py` — 13 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 46 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** HTTPX MockTransport only. This increment does not follow a leader hint or retry an ambiguous timeout, and does not verify a live M4 service or filesystem failures other than an oversized file.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: add single-attempt upload CLI`.
+- **Next:** Add bounded handling of configured `not_leader` hints in loop 4c2.
+
+- **Commit / push:** `23f8e0d feat: add single-attempt upload CLI`; pushed to `origin/member1` after explicit approval.
+
+## Loop 4c2 — configured upload leader hints
+
+- **Date / requirement:** 2027-01-01; A11/A13.
+- **Acceptance:** Load the selected NodeConfig voter set; follow a configured `not_leader` hint, preserve the exact upload body and trace header, never contact an unconfigured hinted voter, and stop after each configured voter has been tried at most once within the 5-second attempt-cycle deadline.
+- **Files:** Modified `src/distributedfs/client/cli.py` and `tests/client/test_upload_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored routing and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing `NodeConfig`, `ErrorResponse`, `Upload`, HTTPX and POST `/files`; selected configuration comes from `DFS_CONFIG`, or `DFS_PROFILE` (`development`/`demonstration`) from the repository's config directory. Voter IDs map to documented loopback ports. No shared contract or dependency change.
+- **Design:** Try metadata-1 first when configured. Follow only untried voter IDs from the loaded config; otherwise rediscover through remaining configured voters. The request UUID, trace UUID and serialized payload are created once. Timeouts still stop with outcome unknown; retry is loop 4c3.
+- **Failure encountered:** Initial hint regressions failed because the client made one POST and returned the `not_leader` error. Added the configured-voter retry loop.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_upload_command.py` — 7 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 50 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** MockTransport only. No live M4 integration, voter availability behavior, or timeout retry was exercised. Tests verify profile voter selection, configured/unconfigured hints, stable body and trace header, and bounded visits.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: follow configured upload leader hints`.
+- **Commit / push:** `380c2d3 feat: follow configured upload leader hints`; pushed to `origin/member1` after explicit approval.
+- **Next:** Retry one ambiguous timeout with the same UUID, trace ID and bytes in loop 4c3.
+
+## Loop 4c3 — bounded upload timeout retry
+
+- **Date / requirement:** 2027-01-01; A11/A13/P3.
+- **Acceptance:** A first mocked timeout retries the same voter once with byte-identical body and identical trace ID, then accepts a valid created result. A second timeout returns an explicit timeout/unknown outcome and makes no third attempt.
+- **Files:** Modified `src/distributedfs/client/cli.py` and `tests/client/test_upload_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored retry logic and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing HTTPX, `Upload`, `ApplyResult` and `ErrorResponse`; same POST `/files`. No shared contract or dependency change.
+- **Design:** Allow one retry of a timeout on the same voter. Reuse the once-built request UUID, trace UUID, and serialized body. Divide the current cycle budget across untried voters and the one retry; stop with outcome unknown if the retry also times out or the deadline expires.
+- **Failure encountered:** The initial timeout tests failed because the client immediately returned an unknown outcome after one timeout. Added one same-voter retry and a second-timeout stop condition.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_upload_command.py tests/client/test_status_command.py tests/client/test_cli_parser.py` — 19 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 52 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** MockTransport raises timeouts immediately; no real elapsed-time measurement, live M4 service, or server-side idempotency ledger was exercised. Tests verify exact request repetition and one-retry termination.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: retry upload once after timeout`.
+- **Next:** Implement `list` using GET `/files` in loop 4d.
 
 ## Resume
 
