@@ -28,7 +28,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (4.4)** — Skew kind: transport `wall_now` injection, skew offsets event wall timestamps only; monotonic/timers/traffic untouched; clear restores.
 
-**Next increment (5.1)** — Runtime assembly foundations: FastAPI app factory skeleton (health + status routes with doubles), role gating metadata vs storage; admin fault routes wiring `LocalFaultControl`.
+**Completed (5.1)** — FastAPI foundations: `build_app` with enveloped `/internal/health` ping→pong (bare-400 malformed, enveloped-invalid sender/action, stamp merged only after validation) and bare `/admin/faults` POST/DELETE wired to `LocalFaultControl`.
+
+**Next increment (5.2)** — `GET /status`: `Status.current()` assembly (role by node kind, progress for voters, monitor peers, clock logical, storage object count double).
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

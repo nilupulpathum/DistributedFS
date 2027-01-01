@@ -117,3 +117,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Skew shifts wall timestamps but traffic/timers are unaffected — trace exactly which E3 observations this enables (inversions) and why monotonic durations stay honest.
 2. Why must skew never touch `monotonic_ns` or deadlines? What false evidence would a shifted monotonic clock create in E1/E4 timing?
 3. The offset lives in transport `_record`. When M1's real Events lands, where else must the same offset apply, and what breaks if only one place applies it?
+
+## Loop 5.1 — health + admin routes (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.1 (45 questions). Must clear before final sign-off.
+
+1. Malformed envelope ⇒ bare 400, parsed-but-invalid ⇒ enveloped ErrorResponse. Why does that distinction matter to a peer's parser, and where is it implemented?
+2. The health sender's logical stamp is merged only after sender/action validation. What attack/fault does pre-validation merging enable?
+3. Why must DELETE /admin/faults stay reachable while a partition blocks all outbound peer calls — trace the exact call path that guarantees it.

@@ -163,6 +163,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 4.4 — skew wall-offset wiring.
 
+## Loop 5.1 — 2027-01-01 · Phase 5 · FastAPI health + fault-admin routes
+
+- **Requirement:** A10/A12/A13 groundwork; Stage 5 first slice (assembly foundations with doubles).
+- **Acceptance test:** `tests/runtime/test_app.py` — red first (module missing), then green via httpx ASGITransport (real FastAPI stack, no server socket).
+- **Files:** `src/distributedfs/runtime/app.py` (`build_app`: `/internal/health`, `/admin/faults` POST/DELETE), test (7), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 5.1` (viva deferred).
+- **Design decision:** raw-body strict contract parsing (no framework coercion); bare 400 for malformed envelopes vs enveloped ErrorResponse after successful parse (INTERFACES rule); sender validated before clock merge; admin bare because non-internal. Split from original 5.1: status/dispatch/role-gating follow in 5.2+.
+- **Commands/results (actual):** app tests → 7 passed; member-3 suite + contracts → 106 passed; Ruff clean. Docker checks not run (Docker absent on this laptop).
+- **Mocked dependencies:** FakeClock, LocalFaultControl (real), ASGI transport.
+- **Integration owner:** Member 3 (runtime); M2/M4 handler registration 5.3+.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.2 — `/status` + `Status.current()` assembly.
+
 ## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
 
 - **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
