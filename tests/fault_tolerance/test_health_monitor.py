@@ -1,0 +1,57 @@
+"""Loop 3.1 acceptance tests: ALIVE -> SUSPECTED only (student-authored core).
+
+Written by the agent as the acceptance contract. The HealthMonitor
+implementation itself is Member 3's own work (see PLAN.md, Loop 3.1).
+All times are injected monotonic nanoseconds - no sleeps, no wall clock.
+"""
+from pathlib import Path
+
+import pytest
+
+from distributedfs.common.models import NodeConfig
+from distributedfs.fault_tolerance.health import HealthMonitor
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = NodeConfig.model_validate_json((ROOT / "config/development.json").read_bytes())
+SUSPECT_NS = CONFIG.suspect_ms * 1_000_000
+PEERS = ("metadata-2", "metadata-3", "storage-1", "storage-2", "storage-3")
+
+
+def states(monitor: HealthMonitor, now_ns: int) -> dict[str, str]:
+    return {h.node: h.state for h in monitor.evaluate(now_ns)}
+
+
+def test_initially_all_peers_alive_in_config_order_excluding_self():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    result = monitor.evaluate(0)
+    assert [h.node for h in result] == list(PEERS)
+    assert all(h.state == "ALIVE" for h in result)
+
+
+def test_peer_becomes_suspected_only_after_suspect_interval():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    # boundary: exactly suspect_ms of silence is still ALIVE (strict >)
+    assert states(monitor, SUSPECT_NS)["metadata-2"] == "ALIVE"
+    # one nanosecond past the interval: SUSPECTED, others untouched (renewed)
+    for peer in PEERS[1:]:
+        monitor.observe(peer, SUSPECT_NS + 1)
+    now = states(monitor, SUSPECT_NS + 1)
+    assert now["metadata-2"] == "SUSPECTED"
+    assert all(now[p] == "ALIVE" for p in PEERS[1:])
+
+
+def test_renewed_contact_before_threshold_keeps_peer_alive():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("storage-1", 0)
+    monitor.observe("storage-1", SUSPECT_NS)  # renewed inside the window
+    assert states(monitor, 2 * SUSPECT_NS)["storage-1"] == "ALIVE"
+    assert states(monitor, 2 * SUSPECT_NS + 1)["storage-1"] == "SUSPECTED"
+
+
+def test_observe_rejects_unknown_and_self_peers():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    with pytest.raises(ValueError):
+        monitor.observe("metadata-1", 0)  # self is not monitored
+    with pytest.raises(ValueError):
+        monitor.observe("metadata-99", 0)

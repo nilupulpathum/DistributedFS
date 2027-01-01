@@ -45,3 +45,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why a `ContextVar` rather than a plain module/global variable or threading a parameter through every call? What does asyncio copy, and when?
 2. Why does `Transport.post` bind-and-restore instead of setting the trace permanently?
 3. Two unbound sibling tasks got distinct traces — why is that the *correct* behaviour, and when would it be a bug?
+
+## Loop 3.1 — HealthMonitor suspicion (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1 + 1.2 + 2.1 + 2.2 + 2.3 + 3.1 (18 questions). Not yet understood — must clear before final sign-off.
+
+1. Why must suspicion use injected *monotonic* time only — what breaks if wall-clock timestamps were compared across a clock skew (E3)?
+2. Defend the boundary: silence `== suspect_ms` is ALIVE, `+1ns` is SUSPECTED. What happens at exactly one missed heartbeat, and why is that SAFE rather than just slow?
+3. **Authorship conflict:** the working-tree `AGENTS.md` removed the student-authored-core rule while the protocol/prompt kept it, and the agent ultimately wrote this mechanism at your repeated request. How will you defend this code as your own contribution in the viva — what can you explain, and what must you still be able to reproduce/justify?

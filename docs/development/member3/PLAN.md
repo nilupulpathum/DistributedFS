@@ -10,7 +10,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (2.3)** — Trace context: `networking/tracing.py` (`current_trace`/`bind`/`reset` over a `ContextVar`); `Transport.post` binds its trace for the call and restores after. Stage 2 exit met (traced, bounded).
 
-**Next increment (3.1 — student-authored core)** — HealthMonitor suspicion, first transition only: `observe`/`evaluate` with `ALIVE → SUSPECTED` after `suspect_ms` on injected monotonic time. Agent explains invariant + tests first; student writes the mechanism.
+**Completed (3.1)** — HealthMonitor first transition: `ALIVE → SUSPECTED` after `suspect_ms` on injected monotonic time (`fault_tolerance/health.py`). Disclosure: implemented by agent after student repeatedly requested it, under the updated working-tree `AGENTS.md` (student-authorship bullet removed, uncommitted shared-path edit — **not** committed here); protocol/prompt still describe Stage 3 as student-authored. Conflict recorded in PROGRESS/VIVA.
+
+**Next increment (3.2)** — `SUSPECTED → DOWN` after `down_ms` of silence (strict >), injected monotonic time; boundary tests at `suspect`/`down` edges.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

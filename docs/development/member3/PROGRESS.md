@@ -71,6 +71,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 3.1 (student-authored) — HealthMonitor `ALIVE → SUSPECTED` only.
 
+## Loop 3.1 — 2027-01-01 · Phase 3 · HealthMonitor ALIVE → SUSPECTED
+
+- **Requirement:** A04/D3 (failure suspicion); Stage 3 first exit: one missed/overdue heartbeat window ⇒ SUSPECTED (not DOWN yet).
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` — written first, red (`ModuleNotFoundError: fault_tolerance.health`), then green after implementation. Boundary pinned: silence `== suspect_ms` ⇒ ALIVE, `suspect_ms + 1ns` ⇒ SUSPECTED.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (`HealthMonitor`, `build_health_monitor`), `tests/fault_tolerance/test_health_monitor.py` (4 tests), records. **`AGENTS.md` NOT included** (see disclosure).
+- **Student contribution / authorship disclosure:** student sent NEXT, initially said "done" with no code in repo, then explicitly instructed the agent twice to write the code. Agent implemented under the updated working-tree `AGENTS.md`, which removed the student-authorship bullet present at START (commit `ea7edfd`). That edit is **uncommitted on a shared path (M1 steward), outside Member-3 ownership**; `AGENT_DEVELOPMENT_PROTOCOL.md` and `MEMBER_3_PROMPT.md` still describe Stage 3 as student-authored. Agent flagged the conflict before proceeding, proceeded only on repeated student instruction under the updated AGENTS, left `AGENTS.md` untouched/unstaged, and records the conflict here rather than claiming student authorship.
+- **Design decision:** pure `evaluate(now_ns)` over per-peer last-contact stamps; never-observed peers have no timer (ALIVE) this increment; conversion `suspect_ms × 1_000_000`; constructor reuses Loop 1.1 validation.
+- **Failures encountered:** student "done" with no implementation present (verified by search); initial class-name collision with imported Protocol (fixed by naming implementation `HealthMonitor` per test contract).
+- **Commands/results (actual):** `pytest -q tests/fault_tolerance/test_health_monitor.py` → 4 passed; member-3 suite + contracts → 62 passed; `ruff check` fault_tolerance paths → clean.
+- **Mocked dependencies:** none — fully deterministic injected monotonic times, no sleeps/threads/network.
+- **Integration owner:** Member 3 (fault_tolerance); runtime probing loop wires it in Stage 5.
+- **Viva:** deferred in batch (pending), now including the authorship-conflict question — see viva notes.
+- **Next task:** Loop 3.2 — `SUSPECTED → DOWN` after `down_ms`.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

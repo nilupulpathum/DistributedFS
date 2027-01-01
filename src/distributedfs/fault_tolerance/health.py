@@ -1,0 +1,49 @@
+"""Failure suspicion from monotonic contact times (Member 3, Loop 3.1).
+
+Health is local, advisory suspicion only: it never votes, never changes
+membership, and never uses wall-clock time. A peer with no observed
+contact is ALIVE (no timer runs before first contact); once observed, a
+peer becomes SUSPECTED iff the silence since last contact strictly
+exceeds ``suspect_ms``. DOWN and RECOVERING transitions land in later
+loops (3.2/3.3).
+"""
+from distributedfs.common.models import NodeConfig, NodeHealth, NodeId
+from distributedfs.runtime.config import validate_node_config
+
+
+class HealthMonitor:
+    """``HealthMonitor`` protocol implementation over injected time."""
+
+    def __init__(self, node: NodeId, config: NodeConfig) -> None:
+        validate_node_config(node, config)
+        self._node = node
+        self._peers = tuple(
+            peer for peer in config.metadata + config.storage if peer != node
+        )
+        self._suspect_ns = config.suspect_ms * 1_000_000
+        self._last_contact_ns: dict[str, int | None] = {
+            peer: None for peer in self._peers
+        }
+
+    def observe(self, peer: NodeId, now_ns: int) -> None:
+        if peer not in self._last_contact_ns:
+            raise ValueError(f"unknown or self peer {peer!r} for node {self._node!r}")
+        self._last_contact_ns[peer] = now_ns
+
+    def evaluate(self, now_ns: int) -> tuple[NodeHealth, ...]:
+        return tuple(
+            NodeHealth(
+                node=peer,
+                state=(
+                    "SUSPECTED"
+                    if last is not None and now_ns - last > self._suspect_ns
+                    else "ALIVE"
+                ),
+            )
+            for peer, last in self._last_contact_ns.items()
+        )
+
+
+def build_health_monitor(node: NodeId, config: NodeConfig) -> "HealthMonitor":
+    """Factory mirroring the other Stage-5 assembly factories."""
+    return HealthMonitor(node, config)
