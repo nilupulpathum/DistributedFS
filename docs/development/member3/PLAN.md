@@ -30,7 +30,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (5.1)** — FastAPI foundations: `build_app` with enveloped `/internal/health` ping→pong (bare-400 malformed, enveloped-invalid sender/action, stamp merged only after validation) and bare `/admin/faults` POST/DELETE wired to `LocalFaultControl`.
 
-**Next increment (5.2)** — `GET /status`: `Status.current()` assembly (role by node kind, progress for voters, monitor peers, clock logical, storage object count double).
+**Completed (5.2)** — Status assembly: `LocalStatus` (voter progress pass-through, storage nulls + count, monitor peers, logical holder) + optional bare `GET /status` route.
+
+**Next increment (5.3)** — Internal route dispatch: enveloped Raft vote/append + storage put/fetch registered to injected M2/M4 handler doubles, sender/role validation, enveloped error mapping.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

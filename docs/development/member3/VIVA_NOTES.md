@@ -124,4 +124,12 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 
 1. Malformed envelope ⇒ bare 400, parsed-but-invalid ⇒ enveloped ErrorResponse. Why does that distinction matter to a peer's parser, and where is it implemented?
 2. The health sender's logical stamp is merged only after sender/action validation. What attack/fault does pre-validation merging enable?
-3. Why must DELETE /admin/faults stay reachable while a partition blocks all outbound peer calls — trace the exact call path that guarantees it.
+3. Why must DELETE /admin/faults stay reachable while a partition blocks all outbound peer calls — trace the exact call path that guarantees it?
+
+## Loop 5.2 — status assembly (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.2 (48 questions). Must clear before final sign-off.
+
+1. Status is a *local* view (followers answer too, stores null Raft fields). Why must it never be routed through the leader or consensus?
+2. No progress source ⇒ default `follower/0/None`. Why is inventing a plausible leader hint here dangerous for E1 evidence?
+3. `logical` is read via an injected holder because the Clock protocol has no getter. Is widening the shared protocol the right fix, or is composition correct? Who owns that decision?

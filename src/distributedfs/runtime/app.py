@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from distributedfs.common.errors import ErrorResponse
 from distributedfs.common.messages import MessageEnvelope, Probe
 from distributedfs.common.models import FaultRule, NodeConfig, NodeId
-from distributedfs.common.protocols import Clock
+from distributedfs.common.protocols import Clock, Status
 from distributedfs.fault_tolerance.faults import LocalFaultControl
 from distributedfs.networking.tracing import bind_current_trace, reset_current_trace
 from distributedfs.runtime.config import validate_node_config
@@ -50,7 +50,7 @@ def _enveloped_error(status: int, detail: str, trace_id, node: str,
 
 
 def build_app(node: NodeId, config: NodeConfig, clock: Clock,
-              faults: LocalFaultControl) -> FastAPI:
+              faults: LocalFaultControl, status: Status | None = None) -> FastAPI:
     """Assemble the node app for ``node`` under ``config`` (no I/O performed)."""
     validate_node_config(node, config)
     members = frozenset(config.metadata + config.storage)
@@ -104,5 +104,13 @@ def build_app(node: NodeId, config: NodeConfig, clock: Clock,
     async def clear_faults() -> Response:
         faults.clear()
         return Response(status_code=204)
+
+    if status is not None:
+
+        @app.get("/status")
+        async def get_status() -> Response:
+            return JSONResponse(
+                content=status.current().model_dump(mode="json"),
+            )
 
     return app

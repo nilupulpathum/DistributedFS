@@ -176,6 +176,20 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 5.2 — `/status` + `Status.current()` assembly.
 
+## Loop 5.2 — 2027-01-01 · Phase 5 · Status assembly + GET /status
+
+- **Requirement:** A13 (show each node's state); Stage 5 second slice.
+- **Acceptance test:** `tests/runtime/test_status.py` — red first (module missing; then agent fixture on suspect boundary correctly ALIVE, moved to 2s), then green.
+- **Files:** `src/distributedfs/runtime/status.py` (`LocalStatus`), `runtime/app.py` (optional status param + route), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close` (viva deferred).
+- **Design decision:** composition only — progress/monitor/logical/count injected; voter-without-progress defaults follower/0/None (never invent leadership); route registered only when provider supplied (5.1 compat).
+- **Sync note:** peer implementations exist on `origin/dev` (branch 47 behind) — merging dev is a separate supervised step before real factory assembly (5.4+); doubles used here.
+- **Commands/results (actual):** status+app → 11 passed; member-3 suite + contracts → 110 passed; Ruff clean.
+- **Mocked dependencies:** progress lambda, logical holder over FakeClock, count lambda; real HealthMonitor.
+- **Integration owner:** Member 3; M1/M2/M4 providers at assembly/sync.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.3 — internal Raft/storage dispatch to handler doubles.
+
 ## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
 
 - **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
