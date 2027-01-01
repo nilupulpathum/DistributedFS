@@ -157,3 +157,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. `aclose()` cancels the consensus task and suppresses only `CancelledError`. Why must shutdown await cancellation completion rather than fire-and-forget, and what leaks otherwise?
 2. Absent peer factories mean routes are *unregistered* (404), not stubbed successes. Why is honest absence safer for integration evidence?
 3. `__main__` discovers factories dynamically instead of importing peer packages at module top. What breaks at import time on an unsynced branch if you do the naive import?
+
+## Loop 5.6 — dev sync + factory adaptation (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.6 (60 questions). Must clear before final sign-off.
+
+1. The merge was clean textually — what *semantic* conflicts can a clean merge still hide, and which tests exposed/didn't expose them here?
+2. M1's Clock has no logical getter, so assembly reads `_counter`. Why is private-attribute coupling a contract smell, and what is the correct contract-change path?
+3. M4's `replication.build` is absent, so `/files` 404s on a healthy node. Why is honest absence better evidence than a stub Files double in production assembly?

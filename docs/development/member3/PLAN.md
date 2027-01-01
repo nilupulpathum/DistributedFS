@@ -38,7 +38,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (5.5)** — Node assembly: `build_runtime`/`RuntimeBundle` (factory injection, consensus task lifecycle, owned HTTP client), uvicorn `serve`, `__main__` discovery with honest starter exit until factories land on this branch.
 
-**Next increment (5.6)** — Sync `origin/dev` into member3 (supervised merge, peer factories M1/M2/M4): resolve conflicts only within Member-3 paths, re-run full suite, update `discover_factories` expectations. Docker/cluster lifecycle after.
+**Completed (5.6)** — Synced `origin/dev` (merge `1039b98`, clean, 66 peer files; ahead-3 loops 5.3–5.5 preserved). Real factories verified against assembly signatures; adaptations: `current_trace` package export, clock logical holder (`_counter` fallback — contract gap for CR to M1), storage count wiring, `DFS_PORT`, entrypoint serve test. M4 `replication.build` still absent on dev ⇒ `/files` stays unregistered honestly.
+
+**Next increment (5.7)** — Cluster lifecycle scripts: `scripts/cluster.py` start/status/stop wrappers (distinct dev/demo projects, preserved volumes) and `scripts/faults.py` admin client (partition installs reciprocal cross-pair rules; clear-all). Requires Docker for live proof — host-side parsing/unit tests first.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

@@ -216,6 +216,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 5.6 — supervised sync of origin/dev (peer factories).
 
+## Loop 5.6 — 2027-01-01 · Phase 5 · Supervised sync of origin/dev
+
+- **Requirement:** Stage 5 integration — real peer factories instead of doubles where landed.
+- **Merge:** `1039b98` (ort, clean; previewed via `merge-tree`). Base `2833cc2` (Loop 5.2 merged earlier), 53 dev-side commits / 66 files (+9,323/−31), zero conflicts, no M3-owned paths changed by dev side. Dirty shared `AGENTS.md` (unstaged, not ours) untouched — dev never modified it since base.
+- **Factory verification:** M1 `build_clock/build_events` ✔; M2 `consensus.build(...)→(service,service,run,progress)` with `Progress=tuple[Role,...]` string roles ✔; M4 `storage.build/count` ✔; M4 `replication.build` **absent** (placement only) ⇒ Files routes remain unregistered until M4 lands it.
+- **Adaptations (this loop's commit):** `networking/__init__.py` exports `current_trace` (M2 imports it from package); `assembly._clock_value` reads `value|_counter|counter` without mutating (Clock protocol has no getter — CR candidate to M1 steward, not changed unilaterally); `discover_factories` returns `storage_count`; `__main__` wires count + `DFS_PORT`; entrypoint test now launches real node on ephemeral port and polls `/status`.
+- **Files:** merge (66 peer files, history only — no M3 edits to peer code) + `networking/__init__.py`, `runtime/assembly.py`, `runtime/__main__.py`, `tests/runtime/test_entrypoint.py`, records.
+- **Student contribution:** NEXT + `close` (viva deferred).
+- **Commands/results (actual):** full merged suite baseline 408 passed / 2 failed (entrypoint expectation pre-adaptation + pre-existing Windows tooling hook failure unchanged since START); after adaptations entrypoint+assembly+status → 14 passed; member-3 suite + contracts → 129 passed; Ruff clean.
+- **Integration owner:** Member 3 (sync); M4 replication factory is the remaining peer dependency for /files.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.7 — cluster/faults operator scripts (host-side first; Docker absent locally).
+
 ## Loop 5.4 — 2027-01-01 · Phase 5 · Public /files routes
 
 - **Requirement:** A01/A10 client surface; Stage 5 fourth slice.

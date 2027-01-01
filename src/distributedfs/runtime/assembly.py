@@ -74,6 +74,21 @@ class RuntimeBundle:
             self._http_client = None
 
 
+def _clock_value(clock: Clock) -> int:
+    """Current Lamport value without advancing it.
+
+    The Clock protocol has no getter; test doubles expose ``value`` and
+    M1's implementation exposes ``_counter``. Reading either avoids a
+    status call mutating the clock. A shared-protocol getter is the
+    proper long-term fix (contract-change process, M1 steward).
+    """
+    for attr in ("value", "_counter", "counter"):
+        value = getattr(clock, attr, None)
+        if isinstance(value, int):
+            return value
+    return 0
+
+
 def build_runtime(
     node: NodeId,
     config: NodeConfig,
@@ -112,7 +127,7 @@ def build_runtime(
 
     status = LocalStatus(
         node, config, monitor=monitor, progress=progress,
-        logical=lambda: int(getattr(clock, "value", 0)),
+        logical=lambda: _clock_value(clock),
         object_count=object_count if is_storage else None,
     )
     recovery = LocalRecovery(progress, files_obj) if progress is not None else None
@@ -163,8 +178,10 @@ def discover_factories() -> dict | None:
         pass
     try:
         from distributedfs.storage import build as storage_build
+        from distributedfs.storage import count as storage_count
 
         factories["storage_factory"] = storage_build
+        factories["storage_count"] = storage_count
     except ImportError:
         pass
     return factories
