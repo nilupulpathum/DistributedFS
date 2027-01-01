@@ -141,3 +141,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Vote requires sender==candidate and append sender==leader — what spoofing/confusion does each check prevent, and why must they run before `clock.receive`?
 2. A storage ack naming the wrong node (or a blob not matching the key) becomes enveloped `corrupt` 502 at the M3 boundary. Why check results you didn't produce?
 3. Raft routes exist only on voters, storage routes only on stores (404 otherwise). Why is route *absence* safer than a handler that always errors?
+
+## Loop 5.4 — public files routes (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.4 (54 questions). Must clear before final sign-off.
+
+1. Only `created` is a 200 from POST /files; conflicts are bare 409. Why must a replayed identical create return the *original* result shape, and who guarantees that (runtime or M4)?
+2. Oversized is rejected from the declared `size` field before M4 verifies bytes/digest. What could a lying client still force, and where is the real byte bound enforced?
+3. Catalog sorting at the M3 boundary vs trusting M4's order: which owner should guarantee the contract, and what breaks if tests only use a well-ordered double?

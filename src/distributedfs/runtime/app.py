@@ -20,7 +20,7 @@ Raw request bytes are parsed through the contract models directly, so
 framework JSON coercions cannot weaken strict fields (INTERFACES.md).
 """
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -33,16 +33,46 @@ from distributedfs.common.messages import (
     Probe,
     RequestVoteRequest,
 )
-from distributedfs.common.models import Blob, FaultRule, FileKey, NodeConfig, NodeId
-from distributedfs.common.protocols import Clock, RaftRPC, Status, Storage
+from distributedfs.common.models import (
+    MAX_BYTES,
+    Blob,
+    FaultRule,
+    FileKey,
+    NodeConfig,
+    NodeId,
+    Upload,
+)
+from distributedfs.common.protocols import Clock, Files, RaftRPC, Status, Storage
 from distributedfs.fault_tolerance.faults import LocalFaultControl
 from distributedfs.networking.tracing import bind_current_trace, reset_current_trace
 from distributedfs.runtime.config import validate_node_config
 
 
-def _bare_error(status: int, detail: str) -> JSONResponse:
-    error = ErrorResponse(code="invalid", detail=detail)
+def _bare_error(status: int, detail: str, code: str = "invalid") -> JSONResponse:
+    error = ErrorResponse(code=code, detail=detail)  # type: ignore[arg-type]
     return JSONResponse(content=error.model_dump(mode="json"), status_code=status)
+
+
+def _bare_model(body, status: int = 200) -> JSONResponse:
+    return JSONResponse(content=json.loads(body.model_dump_json()), status_code=status)
+
+
+def _op_error_response(exc: OperationError) -> JSONResponse:
+    return JSONResponse(
+        content=exc.error.model_dump(mode="json"),
+        status_code=_CODE_STATUS[exc.error.code],
+    )
+
+
+def _request_trace(request: Request) -> UUID:
+    """Client X-Trace-Id if valid, else a fresh UUID (INTERFACES.md)."""
+    raw = request.headers.get("x-trace-id")
+    if raw:
+        try:
+            return UUID(raw)
+        except ValueError:
+            pass
+    return uuid4()
 
 
 def _enveloped(status: int, body, trace_id, node: str,
@@ -75,7 +105,8 @@ _CODE_STATUS = {
 def build_app(node: NodeId, config: NodeConfig, clock: Clock,
               faults: LocalFaultControl, status: Status | None = None,
               raft: RaftRPC | None = None,
-              storage: Storage | None = None) -> FastAPI:
+              storage: Storage | None = None,
+              files: Files | None = None) -> FastAPI:
     """Assemble the node app for ``node`` under ``config`` (no I/O performed)."""
     validate_node_config(node, config)
     members = frozenset(config.metadata + config.storage)
@@ -212,5 +243,64 @@ def build_app(node: NodeId, config: NodeConfig, clock: Clock,
                 and result.sha256 == body.sha256 and result.size == body.size)
             else "fetched blob does not match requested key",
         )
+
+    if files is not None and not is_storage:
+
+        @app.post("/files")
+        async def create_file(request: Request) -> Response:
+            raw = await request.body()
+            try:
+                upload = Upload.model_validate_json(raw)
+            except ValidationError:
+                too_large = False
+                try:
+                    parsed = json.loads(raw)
+                    too_large = (
+                        isinstance(parsed, dict)
+                        and isinstance(parsed.get("size"), int)
+                        and parsed["size"] > MAX_BYTES
+                    )
+                except (ValueError, TypeError):
+                    pass
+                if too_large:
+                    return _bare_error(413, "file exceeds 65536 bytes", code="too_large")
+                return _bare_error(400, "malformed upload")
+            token = bind_current_trace(_request_trace(request))
+            try:
+                result = await files.create(upload)
+            except OperationError as exc:
+                return _op_error_response(exc)
+            finally:
+                reset_current_trace(token)
+            if result.outcome != "created":
+                return _bare_error(
+                    409, f"create outcome: {result.outcome}", code=result.outcome,
+                )
+            return _bare_model(result)
+
+        @app.get("/files")
+        async def list_files(request: Request) -> Response:
+            token = bind_current_trace(_request_trace(request))
+            try:
+                catalog = await files.list_files()
+            except OperationError as exc:
+                return _op_error_response(exc)
+            finally:
+                reset_current_trace(token)
+            ordered = catalog.model_copy(update={
+                "files": tuple(sorted(catalog.files, key=lambda f: f.filename)),
+            })
+            return _bare_model(ordered)
+
+        @app.get("/files/{filename}")
+        async def download_file(filename: str, request: Request) -> Response:
+            token = bind_current_trace(_request_trace(request))
+            try:
+                blob = await files.download(filename)  # type: ignore[arg-type]
+            except OperationError as exc:
+                return _op_error_response(exc)
+            finally:
+                reset_current_trace(token)
+            return _bare_model(blob)
 
     return app

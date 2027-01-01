@@ -203,6 +203,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 5.4 — public `/files` routes to Files double.
 
+## Loop 5.4 — 2027-01-01 · Phase 5 · Public /files routes
+
+- **Requirement:** A01/A10 client surface; Stage 5 fourth slice.
+- **Acceptance test:** `tests/runtime/test_files_routes.py` — red first (8 failed; fixture initially missing FileMetadata.index), then green.
+- **Files:** `src/distributedfs/runtime/app.py` (files registration, `_request_trace`, bare error helpers), test (8), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 5.4` (viva deferred).
+- **Design decision:** metadata-only registration (stores 404); created-only 200 with terminal outcomes as bare 409; declared-size oversized ⇒ 413 before handler; catalog sorted at boundary; trace from valid client header else generated, bound for handler duration.
+- **Commands/results (actual):** files+dispatch+app+status → 26 passed; member-3 suite + contracts → 125 passed; Ruff clean.
+- **Mocked dependencies:** FakeFiles recording calls + ambient trace, scripted outcomes/errors.
+- **Integration owner:** Member 3 (registration); M4 Files implementation at dev sync.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.5 — node assembly entry point (factories + uvicorn serve + shutdown).
+
 ## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
 
 - **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).

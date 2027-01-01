@@ -34,7 +34,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (5.3)** — Internal dispatch: role-gated raft (voters) + storage (stores) routes via shared envelope pipeline (strict parse, sender/role/semantic checks, result identity checks, enveloped error mapping).
 
-**Next increment (5.4)** — Public file routes: bare POST/GET `/files`, GET `/files/{filename}` to injected `Files` double; outcome→HTTP mapping (created-only success, 409 terminal outcomes, 404/503/504 etc.).
+**Completed (5.4)** — Public files routes: metadata-only bare POST (created 200 / conflict 409 / malformed 400 / oversized 413), sorted GET catalog, GET blob (404 missing), X-Trace-Id bound or generated.
+
+**Next increment (5.5)** — Node assembly entry point: build clock/events/transport/faults/monitor/status (+ peer factories when synced) from `DFS_NODE`/`DFS_CONFIG`, serve via uvicorn, graceful cancellation/shutdown wiring; deterministic-clock defaults for tests.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
