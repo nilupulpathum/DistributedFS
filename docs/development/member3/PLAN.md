@@ -8,7 +8,31 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (2.2)** — Error mapping + `rpc_ms` deadline: enveloped/bare/fallback `OperationError` mapping, reply sender/trace validation (invalid stamps never merged), single-attempt rule.
 
-**Next increment (2.3)** — Trace context: `current_trace()` contextvar helper in networking; new ID outside requests, propagates `X-Trace-Id` to nested calls.
+**Completed (2.3)** — Trace context: `networking/tracing.py` (`current_trace`/`bind`/`reset` over a `ContextVar`); `Transport.post` binds its trace for the call and restores after. Stage 2 exit met (traced, bounded).
+
+**Completed (3.1)** — HealthMonitor first transition: `ALIVE → SUSPECTED` after `suspect_ms` on injected monotonic time (`fault_tolerance/health.py`). Disclosure: implemented by agent after student repeatedly requested it, under the updated working-tree `AGENTS.md` (student-authorship bullet removed, uncommitted shared-path edit — **not** committed here); protocol/prompt still describe Stage 3 as student-authored. Conflict recorded in PROGRESS/VIVA.
+
+**Completed (3.2)** — `SUSPECTED → DOWN` after `down_ms` of silence (strict >, boundary stays SUSPECTED); stateless three-way classification in `evaluate`.
+
+**Completed (3.3)** — `RECOVERING` on renewed contact after reported SUSPECTED/DOWN; second contact clears to ALIVE; renewed silence re-reports SUSPECTED/DOWN. HealthMonitor state machine complete.
+
+**Completed (3.4)** — FaultControl container: `LocalFaultControl.install/clear/rules/wall_offset_ms` with INTERFACES validation (delay>0, drop/partition==0, skew!=0/no-peers; configured non-self distinct peers; rejected installs mutate nothing).
+
+**Completed (3.5)** — Recovery.rejoin gate: poll progress → repair once → confirm progress; deadline/repair/regression all fail closed as `unavailable`. Stage 3 exit met (suspicion, DOWN, RECOVERING, storage, rejoin gate).
+
+**Completed (4.1)** — Transport delay wiring: `delay_ms_for` max-matching, sleep injected and inside the `rpc_ms` deadline, capped at budget.
+
+**Completed (4.2)** — Drop kind: `drops()` matching, gate before delay (overrides), fail `unavailable` with nothing sent; clear restores.
+
+**Completed (4.3)** — Partition matching: `partitions()` + transport block gate (after drop, before delay); reciprocal-install both-directions test pinned.
+
+**Completed (4.4)** — Skew kind: transport `wall_now` injection, skew offsets event wall timestamps only; monotonic/timers/traffic untouched; clear restores.
+
+**Completed (5.1)** — FastAPI foundations: `build_app` with enveloped `/internal/health` ping→pong (bare-400 malformed, enveloped-invalid sender/action, stamp merged only after validation) and bare `/admin/faults` POST/DELETE wired to `LocalFaultControl`.
+
+**Completed (5.2)** — Status assembly: `LocalStatus` (voter progress pass-through, storage nulls + count, monitor peers, logical holder) + optional bare `GET /status` route.
+
+**Next increment (5.3)** — Internal route dispatch: enveloped Raft vote/append + storage put/fetch registered to injected M2/M4 handler doubles, sender/role validation, enveloped error mapping.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

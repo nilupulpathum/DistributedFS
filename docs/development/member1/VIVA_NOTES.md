@@ -110,6 +110,54 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 4b — status command
+
+**Questions and student answers (2026-12-31)**
+
+1. **Why validate status and error bodies?** Shared `ClusterStatus` and `ErrorResponse` validation enforces the wire schema and makes output and error handling structured.
+2. **Why does status not follow the leader hint?** GET `/status` is a local view available on followers and does not mutate state; leader routing is needed for leader-only writes.
+3. **Why guard `__main__`?** Importing the module must not run argparse. The full-suite import test exposed that side effect; a module guard lets discovery import it safely.
+
+**Feedback:** Correct. The tests verify model validation, API error and timeout handling with MockTransport. They do not verify a live server or compare status across voters. Importing the entrypoint is safe because execution occurs only when run as a module.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
+## Loop 4c1 — single-attempt upload request
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why read only `MAX_BYTES + 1`?** It detects oversize without loading an unbounded local file and can reject after one byte past the limit.
+2. **Why create request and trace IDs once?** The request ID provides idempotency; the trace ID correlates the logical operation. Future retries must preserve both IDs and the same bytes.
+3. **Why verify result identity and metadata?** It ensures the returned committed result corresponds to this request and its filename, size and digest. Any non-created outcome is a failed upload, not success.
+
+**Feedback:** Correct. The test verifies the contract payload, the matching result, an API conflict and pre-network rejection of oversized input. Retry and leader-hint behavior are intentionally left for later increments.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
+## Loop 4c2 — configured upload leader hints
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why map hints through configured voters?** A hint is a voter ID, not a URL. Config mapping restricts requests to known voters and documented loopback ports.
+2. **How does the attempt bound prevent loops?** Each configured voter is tried at most once. Repeated or unconfigured hints fall back to an untried configured voter, so the finite voter set guarantees termination.
+3. **Why keep body and trace ID stable?** The attempts belong to one logical upload. Stable request ID/body preserves idempotency; stable trace ID correlates attempts.
+
+**Feedback:** Correct. MockTransport verifies a configured redirect, rejection of an unconfigured hint, and finite rediscovery. Timeout retry and a live cluster remain unverified in this loop.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
+## Loop 4c3 — bounded upload timeout retry
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why retry after timeout?** A timeout means no response arrived; it does not prove the server rejected or failed to commit the upload. A same-voter retry can recover from transient delay or a lost response.
+2. **Why preserve request identity and bytes?** Stable request UUID and exact payload let the service deduplicate or return the original committed result; the same trace ID correlates both attempts.
+3. **Why report unknown after a second timeout?** The client still cannot know whether commit occurred. A single retry and the shared cycle deadline bound attempts and time without falsely claiming success or failure.
+
+**Feedback:** Correct. MockTransport verifies same body/trace ID on retry and the one-retry limit. Actual server deduplication, live network timing, and M4 integration remain unverified.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
