@@ -50,6 +50,12 @@ class LocalFaultControl:
             r.kind == "drop" and peer in r.peers for r in self._rules
         )
 
+    def partitions(self, peer: str) -> bool:
+        """True if any partition rule matches ``peer``."""
+        return any(
+            r.kind == "partition" and peer in r.peers for r in self._rules
+        )
+
     def wall_offset_ms(self) -> int:
         """Offset from the latest installed skew rule (0 if none)."""
         offset = 0

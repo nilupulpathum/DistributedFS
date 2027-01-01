@@ -24,7 +24,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (4.2)** — Drop kind: `drops()` matching, gate before delay (overrides), fail `unavailable` with nothing sent; clear restores.
 
-**Next increment (4.3)** — Partition kind at transport level: cross-group peers unreachable both ways via per-node rules (script-side both-directions install in 5.x/`faults.py`); admin local to node unaffected by construction (outbound-only matching).
+**Completed (4.3)** — Partition matching: `partitions()` + transport block gate (after drop, before delay); reciprocal-install both-directions test pinned.
+
+**Next increment (4.4)** — Skew kind: wall offset applies to EventRecord wall timestamps (and status clock field if exposed), never monotonic_ns/timers; clear restores zero offset.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

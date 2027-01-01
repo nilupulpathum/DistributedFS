@@ -101,3 +101,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Drop overrides delay and fails immediately as `unavailable` — why not simulate a real lost packet by hanging until the RPC deadline? What does each choice do to E7 timing evidence?
 2. The send event is recorded although nothing reached the wire. Is that honest evidence or a lie in the trace? Defend with the message_id pairing rule.
 3. A drop raises `unavailable`, not `timeout`: what must the *caller* conclude differently about outcome-unknown vs definitely-not-sent?
+
+## Loop 4.3 — partition fault (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–4.3 (39 questions). Must clear before final sign-off.
+
+1. A partition rule on *one* node only cuts its outbound traffic. Trace what a full E2 minority/majority split requires across all eight nodes, and why one-directional installs would corrupt the evidence.
+2. Partition and drop both fail `unavailable` with nothing sent — why keep them as distinct kinds at all? What different experiment does each represent?
+3. Admin routes must stay reachable during a partition (to clear it). Why does outbound-only matching guarantee that, and where must the Stage-5 route layer be careful not to break it?

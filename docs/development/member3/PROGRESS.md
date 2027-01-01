@@ -150,6 +150,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 4.2 — drop kind (overrides delay).
 
+## Loop 4.3 — 2027-01-01 · Phase 4 · Transport partition fault
+
+- **Requirement:** A12, E2 groundwork; Stage 4 third kind (partition, transport level).
+- **Acceptance test:** `tests/networking/test_partition_fault.py` — red first (partition ignored, handlers invoked), then green. Pins both-directions reciprocal installs, nothing-sent, delay override, clear-restores.
+- **Files:** `fault_tolerance/faults.py` (`partitions`), `networking/transport.py` (gate order drop→partition→delay), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.3` (viva deferred).
+- **Design decision:** per-node outbound matching only; a real E2 partition additionally requires script-side reciprocal installation on every cross pair/node (Stage 5). Admin unaffected by construction (inbound/local), to be pinned with real routes in Stage 5.
+- **Commands/results (actual):** partition+drop+delay+transport+tracing → 26 passed; member-3 suite + contracts → 96 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep, mock handlers counting invocation via captured dicts; two independent transports for both-directions.
+- **Integration owner:** Member 3; E2 real-cluster proof Stage 6.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.4 — skew wall-offset wiring.
+
 ## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
 
 - **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
