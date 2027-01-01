@@ -20,7 +20,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (3.5)** — Recovery.rejoin gate: poll progress → repair once → confirm progress; deadline/repair/regression all fail closed as `unavailable`. Stage 3 exit met (suspicion, DOWN, RECOVERING, storage, rejoin gate).
 
-**Next increment (4.1)** — Fault wiring into transport, delay kind: matching outbound traffic to peer sleeps up to `rpc_ms`; admin reachability preserved.
+**Completed (4.1)** — Transport delay wiring: `delay_ms_for` max-matching, sleep injected and inside the `rpc_ms` deadline, capped at budget.
+
+**Next increment (4.2)** — Drop kind: matching outbound calls fail as `unavailable` without sending (drop overrides delay); clear restores.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

@@ -137,6 +137,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 4.1 — transport delay-fault wiring.
 
+## Loop 4.1 — 2027-01-01 · Phase 4 · Transport delay fault
+
+- **Requirement:** A12/N1, E7 groundwork; Stage 4 first kind (delay).
+- **Acceptance test:** `tests/networking/test_delay_fault.py` — red first (`unexpected keyword 'sleep'`), then green with recording FakeSleep (no real waiting).
+- **Files:** `fault_tolerance/faults.py` (`delay_ms_for` max matching), `networking/transport.py` (sleep injection, `_apply_delay` inside `asyncio.timeout`, cap `min(delay, rpc_ms)`), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.1` (viva deferred).
+- **Design decision:** delay counts *inside* the RPC deadline so over-budget delay honestly times out (E7); duck-typed `delay_ms_for` keeps base-protocol doubles working; outbound-only (peer's own rules delay its replies).
+- **Commands/results (actual):** delay+transport+tracing → 19 passed; member-3 suite + contracts → 89 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep recording durations, mock HTTP handler.
+- **Integration owner:** Member 3; real-socket timing proof at Stage 6/E7.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.2 — drop kind (overrides delay).
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

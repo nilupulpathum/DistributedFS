@@ -36,6 +36,14 @@ class LocalFaultControl:
         """Snapshot of installed rules in install order."""
         return tuple(self._rules)
 
+    def delay_ms_for(self, peer: str) -> int:
+        """Maximum delay among rules matching ``peer`` (0 if none)."""
+        return max(
+            (r.milliseconds for r in self._rules
+             if r.kind == "delay" and peer in r.peers),
+            default=0,
+        )
+
     def wall_offset_ms(self) -> int:
         """Offset from the latest installed skew rule (0 if none)."""
         offset = 0

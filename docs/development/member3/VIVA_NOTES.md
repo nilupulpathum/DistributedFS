@@ -85,3 +85,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why must rejoin poll progress *and* run repair *and* re-confirm progress — what failure does each step catch that the others miss?
 2. The deadline fires while still lagging: why fail closed with `unavailable` instead of returning and letting the node serve while catching up in background?
 3. Repair raises: trace exactly what the caller sees and what state the node remains in. Why is "serve anyway, repair eventually" unsafe for E4 evidence?
+
+## Loop 4.1 — delay fault wiring (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–4.1 (33 questions). Must clear before final sign-off.
+
+1. Why is the delay sleep *inside* `asyncio.timeout(rpc_ms)` and capped at `rpc_ms` — what would E7 observe if it were outside/uncapped?
+2. Multiple matching delay rules take the maximum, applied once. Defend max vs sum vs first-match against the INTERFACES wording.
+3. Delay is outbound-only from this node. How does a *reply* ever get delayed in a two-node experiment, and who installs what?

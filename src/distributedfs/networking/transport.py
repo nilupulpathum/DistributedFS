@@ -6,12 +6,14 @@ Clock), records send/receive events through the injected Events, validates
 and unwraps the reply envelope, and returns the typed body.
 
 Loop 2.2 adds the ``rpc_ms`` deadline and typed error mapping
-(``OperationError``; exactly one attempt, never an implicit retry). Fault
-gates land in Stage 4; the injected ``faults`` object is held, not yet
-consulted.
+(``OperationError``; exactly one attempt, never an implicit retry).
+Stage 4 adds fault gates against the injected faults object, starting
+with delay (Loop 4.1): matching outbound calls sleep
+``min(max matching delay, rpc_ms)`` before sending.
 """
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import TypeVar
 from uuid import UUID, uuid4
@@ -40,6 +42,7 @@ class EnvelopeTransport:
         events: Events,
         faults: FaultControl,
         http_client: httpx.AsyncClient | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         # reuse Loop 1.1 startup policy: refuse to build for a node that is
         # not a member of the loaded profile
@@ -48,8 +51,9 @@ class EnvelopeTransport:
         self._config = config
         self._clock = clock
         self._events = events
-        self._faults = faults  # consulted from Stage 4 loops onwards
+        self._faults = faults
         self._http_client = http_client
+        self._sleep = sleep
 
     def _record(self, kind: str, action: str, trace_id: UUID,
                 message_id: UUID, logical: int) -> None:
@@ -94,6 +98,7 @@ class EnvelopeTransport:
             # asyncio.timeout bounds the await even where the HTTPX transport
             # ignores client timeouts (e.g. MockTransport in tests)
             async with asyncio.timeout(self._config.rpc_ms / 1000):
+                await self._apply_delay(peer)
                 http_response = await client.post(
                     f"http://{peer}:8000{path}",
                     content=envelope.model_dump_json().encode(),
@@ -134,6 +139,19 @@ class EnvelopeTransport:
         )
         return reply.body
 
+    async def _apply_delay(self, peer: NodeId) -> None:
+        """Sleep the maximum matching delay capped at the RPC budget.
+
+        Faults objects without ``delay_ms_for`` (test doubles for the
+        base protocol) simply impose no delay.
+        """
+        delay_for = getattr(self._faults, "delay_ms_for", None)
+        if not callable(delay_for):
+            return
+        effective_ms = min(delay_for(peer), self._config.rpc_ms)
+        if effective_ms > 0:
+            await self._sleep(effective_ms / 1000)
+
     @staticmethod
     def _peer_error(peer: NodeId, trace_id: UUID,
                     http_response: httpx.Response) -> OperationError:
@@ -160,7 +178,9 @@ class EnvelopeTransport:
 
 def build_transport(node: NodeId, config: NodeConfig, clock: Clock, events: Events,
                     faults: FaultControl,
-                    http_client: httpx.AsyncClient | None = None) -> EnvelopeTransport:
-    """Factory from INTERFACES.md; ``http_client`` is a test injection point."""
+                    http_client: httpx.AsyncClient | None = None,
+                    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                    ) -> EnvelopeTransport:
+    """Factory from INTERFACES.md; ``http_client``/``sleep`` are injection points."""
     return EnvelopeTransport(node, config, clock, events, faults,
-                             http_client=http_client)
+                             http_client=http_client, sleep=sleep)
