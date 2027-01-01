@@ -133,3 +133,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Status is a *local* view (followers answer too, stores null Raft fields). Why must it never be routed through the leader or consensus?
 2. No progress source ⇒ default `follower/0/None`. Why is inventing a plausible leader hint here dangerous for E1 evidence?
 3. `logical` is read via an injected holder because the Clock protocol has no getter. Is widening the shared protocol the right fix, or is composition correct? Who owns that decision?
+
+## Loop 5.3 — internal dispatch (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.3 (51 questions). Must clear before final sign-off.
+
+1. Vote requires sender==candidate and append sender==leader — what spoofing/confusion does each check prevent, and why must they run before `clock.receive`?
+2. A storage ack naming the wrong node (or a blob not matching the key) becomes enveloped `corrupt` 502 at the M3 boundary. Why check results you didn't produce?
+3. Raft routes exist only on voters, storage routes only on stores (404 otherwise). Why is route *absence* safer than a handler that always errors?

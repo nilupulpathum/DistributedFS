@@ -1,9 +1,11 @@
 """FastAPI assembly (Member 3, Loop 5.1 foundations).
 
 M3 registers routes and maps exceptions; peer handlers (M2 raft, M4
-storage/files) are registered here in later loops without M3
-reimplementing them. This loop wires the two routes that need no peer
-implementation:
+storage/files) are registered here without M3 reimplementing them.
+Loop 5.1 wired the routes needing no peer implementation; Loop 5.3 adds
+role-gated internal dispatch (raft on voters, storage on stores) through
+the shared envelope pipeline: strict parse, sender/role/semantic checks
+before clock merge, dispatch, result identity checks, typed replies.
 
 - ``POST /internal/health`` — enveloped Probe ping→pong. Malformed
   envelopes return a bare 400; errors after successful parsing use an
@@ -24,10 +26,15 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from distributedfs.common.errors import ErrorResponse
-from distributedfs.common.messages import MessageEnvelope, Probe
-from distributedfs.common.models import FaultRule, NodeConfig, NodeId
-from distributedfs.common.protocols import Clock, Status
+from distributedfs.common.errors import ErrorResponse, OperationError
+from distributedfs.common.messages import (
+    AppendEntriesRequest,
+    MessageEnvelope,
+    Probe,
+    RequestVoteRequest,
+)
+from distributedfs.common.models import Blob, FaultRule, FileKey, NodeConfig, NodeId
+from distributedfs.common.protocols import Clock, RaftRPC, Status, Storage
 from distributedfs.fault_tolerance.faults import LocalFaultControl
 from distributedfs.networking.tracing import bind_current_trace, reset_current_trace
 from distributedfs.runtime.config import validate_node_config
@@ -38,19 +45,37 @@ def _bare_error(status: int, detail: str) -> JSONResponse:
     return JSONResponse(content=error.model_dump(mode="json"), status_code=status)
 
 
-def _enveloped_error(status: int, detail: str, trace_id, node: str,
-                     logical: int) -> JSONResponse:
-    envelope = MessageEnvelope[ErrorResponse](
+def _enveloped(status: int, body, trace_id, node: str,
+               logical: int) -> JSONResponse:
+    envelope = MessageEnvelope[type(body)](
         sender=node, trace_id=trace_id, message_id=uuid4(), logical=logical,
-        body=ErrorResponse(code="invalid", detail=detail),
+        body=body,
     )
     return JSONResponse(
         content=json.loads(envelope.model_dump_json()), status_code=status,
     )
 
 
+def _enveloped_error(status: int, detail: str, trace_id, node: str,
+                     logical: int) -> JSONResponse:
+    return _enveloped(
+        status, ErrorResponse(code="invalid", detail=detail),
+        trace_id, node, logical,
+    )
+
+
+_CODE_STATUS = {
+    "invalid": 400, "too_large": 413, "missing": 404,
+    "name_conflict": 409, "id_reused": 409, "not_leader": 503,
+    "no_quorum": 503, "insufficient_replicas": 503, "unavailable": 503,
+    "corrupt": 502, "timeout": 504,
+}
+
+
 def build_app(node: NodeId, config: NodeConfig, clock: Clock,
-              faults: LocalFaultControl, status: Status | None = None) -> FastAPI:
+              faults: LocalFaultControl, status: Status | None = None,
+              raft: RaftRPC | None = None,
+              storage: Storage | None = None) -> FastAPI:
     """Assemble the node app for ``node`` under ``config`` (no I/O performed)."""
     validate_node_config(node, config)
     members = frozenset(config.metadata + config.storage)
@@ -112,5 +137,80 @@ def build_app(node: NodeId, config: NodeConfig, clock: Clock,
             return JSONResponse(
                 content=status.current().model_dump(mode="json"),
             )
+
+    def register(path, body_type, allowed_senders, semantic, call,
+                 check_result=None):
+        """Enveloped internal-route pipeline shared by raft/storage."""
+        async def handler(request: Request) -> Response:
+            raw = await request.body()
+            try:
+                envelope = MessageEnvelope[body_type].model_validate_json(raw)
+            except ValidationError:
+                return _bare_error(400, "malformed envelope")
+            token = bind_current_trace(envelope.trace_id)
+            try:
+                if envelope.sender == node or envelope.sender not in allowed_senders:
+                    return _enveloped_error(
+                        400, f"sender {envelope.sender!r} not allowed for {path}",
+                        envelope.trace_id, node, clock.tick(),
+                    )
+                problem = semantic(envelope.body, envelope.sender) if semantic else None
+                if problem is not None:
+                    return _enveloped_error(
+                        400, problem, envelope.trace_id, node, clock.tick(),
+                    )
+                clock.receive(envelope.logical)
+                try:
+                    result = await call(envelope.body)
+                except OperationError as exc:
+                    return _enveloped(
+                        _CODE_STATUS[exc.error.code], exc.error,
+                        envelope.trace_id, node, clock.tick(),
+                    )
+                corrupt = check_result(result, envelope.body) if check_result else None
+                if corrupt is not None:
+                    return _enveloped(
+                        502,
+                        ErrorResponse(code="corrupt", detail=corrupt),
+                        envelope.trace_id, node, clock.tick(),
+                    )
+                return _enveloped(
+                    200, result, envelope.trace_id, node, clock.tick(),
+                )
+            finally:
+                reset_current_trace(token)
+
+        app.post(path)(handler)
+
+    is_storage = node in config.storage
+    voters = frozenset(config.metadata)
+    if raft is not None and not is_storage:
+        register(
+            "/internal/raft/request-vote", RequestVoteRequest, voters,
+            lambda body, sender: None if body.candidate == sender
+            else "request-vote candidate does not match sender",
+            raft.vote,
+        )
+        register(
+            "/internal/raft/append-entries", AppendEntriesRequest, voters,
+            lambda body, sender: None if body.leader == sender
+            else "append-entries leader does not match sender",
+            raft.append,
+        )
+    if storage is not None and is_storage:
+        register(
+            "/internal/storage/put", Blob, voters, None, storage.put,
+            lambda result, body: None
+            if (result.node == node and result.request_id == body.request_id
+                and result.sha256 == body.sha256 and result.size == body.size)
+            else "storage ack does not match this node/request",
+        )
+        register(
+            "/internal/storage/fetch", FileKey, voters, None, storage.fetch,
+            lambda result, body: None
+            if (result.request_id == body.request_id
+                and result.sha256 == body.sha256 and result.size == body.size)
+            else "fetched blob does not match requested key",
+        )
 
     return app

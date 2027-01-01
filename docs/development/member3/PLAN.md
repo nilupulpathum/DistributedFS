@@ -32,7 +32,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (5.2)** — Status assembly: `LocalStatus` (voter progress pass-through, storage nulls + count, monitor peers, logical holder) + optional bare `GET /status` route.
 
-**Next increment (5.3)** — Internal route dispatch: enveloped Raft vote/append + storage put/fetch registered to injected M2/M4 handler doubles, sender/role validation, enveloped error mapping.
+**Completed (5.3)** — Internal dispatch: role-gated raft (voters) + storage (stores) routes via shared envelope pipeline (strict parse, sender/role/semantic checks, result identity checks, enveloped error mapping).
+
+**Next increment (5.4)** — Public file routes: bare POST/GET `/files`, GET `/files/{filename}` to injected `Files` double; outcome→HTTP mapping (created-only success, 409 terminal outcomes, 404/503/504 etc.).
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

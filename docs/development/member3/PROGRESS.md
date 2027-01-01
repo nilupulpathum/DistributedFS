@@ -190,6 +190,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 5.3 — internal Raft/storage dispatch to handler doubles.
 
+## Loop 5.3 — 2027-01-01 · Phase 5 · Internal raft/storage dispatch
+
+- **Requirement:** A10 (REST peer routes); Stage 5 third slice.
+- **Acceptance test:** `tests/runtime/test_dispatch.py` — red first (`unexpected keyword 'raft'`), then green (ASGI + handler doubles).
+- **Files:** `src/distributedfs/runtime/app.py` (generic `register` pipeline, `_CODE_STATUS` mapping, role-gated raft/storage registration), test (7), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close` (viva deferred).
+- **Design decision:** one pipeline for all internal routes (parse→sender/role→semantic→receive→dispatch→result-check→reply); stamps merged only after validation; result identity checks (ack node/request, blob key) at the registration boundary; M3 implements no voting/storage logic.
+- **Commands/results (actual):** dispatch+app+status → 18 passed; member-3 suite + contracts → 117 passed; Ruff clean.
+- **Mocked dependencies:** FakeRaftRPC/FakeStorage doubles recording calls, returning canned/mismatched results, raising OperationError.
+- **Integration owner:** Member 3 (registration); M2/M4 handler owners supply factories.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.4 — public `/files` routes to Files double.
+
 ## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
 
 - **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
