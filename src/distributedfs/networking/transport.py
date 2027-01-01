@@ -6,13 +6,15 @@ Clock), records send/receive events through the injected Events, validates
 and unwraps the reply envelope, and returns the typed body.
 
 Loop 2.2 adds the ``rpc_ms`` deadline and typed error mapping
-(``OperationError``; exactly one attempt, never an implicit retry). Fault
-gates land in Stage 4; the injected ``faults`` object is held, not yet
-consulted.
+(``OperationError``; exactly one attempt, never an implicit retry).
+Stage 4 adds fault gates against the injected faults object, starting
+with delay (Loop 4.1): matching outbound calls sleep
+``min(max matching delay, rpc_ms)`` before sending.
 """
 import asyncio
 import time
-from datetime import UTC, datetime
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 from uuid import UUID, uuid4
 
@@ -23,6 +25,7 @@ from distributedfs.common.errors import ErrorResponse, OperationError
 from distributedfs.common.messages import MessageEnvelope
 from distributedfs.common.models import Contract, EventRecord, NodeConfig, NodeId
 from distributedfs.common.protocols import Clock, Events, FaultControl
+from distributedfs.networking.tracing import bind_current_trace, reset_current_trace
 from distributedfs.runtime.config import validate_node_config
 
 T = TypeVar("T", bound=Contract)
@@ -39,6 +42,8 @@ class EnvelopeTransport:
         events: Events,
         faults: FaultControl,
         http_client: httpx.AsyncClient | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        wall_now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         # reuse Loop 1.1 startup policy: refuse to build for a node that is
         # not a member of the loaded profile
@@ -47,8 +52,15 @@ class EnvelopeTransport:
         self._config = config
         self._clock = clock
         self._events = events
-        self._faults = faults  # consulted from Stage 4 loops onwards
+        self._faults = faults
         self._http_client = http_client
+        self._sleep = sleep
+        self._wall_now = wall_now
+
+    def _wall_offset_ms(self) -> int:
+        """Installed skew offset, or 0 for faults doubles without it."""
+        offset_for = getattr(self._faults, "wall_offset_ms", None)
+        return offset_for() if callable(offset_for) else 0
 
     def _record(self, kind: str, action: str, trace_id: UUID,
                 message_id: UUID, logical: int) -> None:
@@ -59,12 +71,24 @@ class EnvelopeTransport:
             kind=kind,  # type: ignore[arg-type]  # kind is "send"/"receive" here
             action=action,
             logical=logical,
-            wall=datetime.now(UTC),
+            # skew fault (4.4) offsets ONLY the wall timestamp; monotonic
+            # readings and every timer derived from them are untouched
+            wall=self._wall_now() + timedelta(milliseconds=self._wall_offset_ms()),
             monotonic_ns=time.monotonic_ns(),
         ))
 
     async def post(self, peer: NodeId, path: str, body: Contract,
                    response: type[T], trace_id: UUID) -> T:
+        # bind the explicit trace for the call's duration so nested code
+        # inherits it via current_trace(); restore the prior value after
+        token = bind_current_trace(trace_id)
+        try:
+            return await self._post_inner(peer, path, body, response, trace_id)
+        finally:
+            reset_current_trace(token)
+
+    async def _post_inner(self, peer: NodeId, path: str, body: Contract,
+                          response: type[T], trace_id: UUID) -> T:
         members = self._config.metadata + self._config.storage
         if peer not in members:
             raise OperationError(ErrorResponse(
@@ -83,6 +107,7 @@ class EnvelopeTransport:
             # asyncio.timeout bounds the await even where the HTTPX transport
             # ignores client timeouts (e.g. MockTransport in tests)
             async with asyncio.timeout(self._config.rpc_ms / 1000):
+                await self._apply_delay(peer)
                 http_response = await client.post(
                     f"http://{peer}:8000{path}",
                     content=envelope.model_dump_json().encode(),
@@ -123,6 +148,33 @@ class EnvelopeTransport:
         )
         return reply.body
 
+    async def _apply_delay(self, peer: NodeId) -> None:
+        """Apply matching fault rules: drop first, then delay.
+
+        A matching drop (4.2) or partition (4.3) rule fails the call
+        as ``unavailable`` without sending anything and overrides any
+        delay. Otherwise sleep the maximum matching delay capped at
+        the RPC budget. Faults objects without these helpers (test
+        doubles for the base protocol) simply impose nothing.
+        """
+        drops = getattr(self._faults, "drops", None)
+        if callable(drops) and drops(peer):
+            raise OperationError(ErrorResponse(
+                code="unavailable", detail=f"request to {peer} dropped by fault rule",
+            ))
+        partitions = getattr(self._faults, "partitions", None)
+        if callable(partitions) and partitions(peer):
+            raise OperationError(ErrorResponse(
+                code="unavailable",
+                detail=f"request to {peer} blocked by partition fault rule",
+            ))
+        delay_for = getattr(self._faults, "delay_ms_for", None)
+        if not callable(delay_for):
+            return
+        effective_ms = min(delay_for(peer), self._config.rpc_ms)
+        if effective_ms > 0:
+            await self._sleep(effective_ms / 1000)
+
     @staticmethod
     def _peer_error(peer: NodeId, trace_id: UUID,
                     http_response: httpx.Response) -> OperationError:
@@ -149,7 +201,10 @@ class EnvelopeTransport:
 
 def build_transport(node: NodeId, config: NodeConfig, clock: Clock, events: Events,
                     faults: FaultControl,
-                    http_client: httpx.AsyncClient | None = None) -> EnvelopeTransport:
-    """Factory from INTERFACES.md; ``http_client`` is a test injection point."""
+                    http_client: httpx.AsyncClient | None = None,
+                    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                    wall_now: Callable[[], datetime] = lambda: datetime.now(UTC),
+                    ) -> EnvelopeTransport:
+    """Factory from INTERFACES.md; client/sleep/wall_now are injection points."""
     return EnvelopeTransport(node, config, clock, events, faults,
-                             http_client=http_client)
+                             http_client=http_client, sleep=sleep, wall_now=wall_now)

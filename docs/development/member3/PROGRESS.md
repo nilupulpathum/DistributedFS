@@ -57,6 +57,165 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 2.3 — `current_trace()` trace-context helper + propagation.
 
+## Loop 2.3 — 2026-12-31 · Phase 2 · Trace-context propagation
+
+- **Requirement:** A02/A13 groundwork (one trace per client operation across nested calls); Stage 2 exit completed.
+- **Acceptance test:** `tests/networking/test_tracing.py` — red first (`ModuleNotFoundError: distributedfs.networking.tracing`), then green. Agent test-authoring bug fixed pre-run (child tasks must call `current_trace()` inside the child, not in the parent).
+- **Files:** `src/distributedfs/networking/tracing.py` (`current_trace`, `bind_current_trace`, `reset_current_trace`), `src/distributedfs/networking/transport.py` (`post` binds trace, delegates to `_post_inner`), `tests/networking/test_tracing.py` (5 tests), records.
+- **Student contribution:** chose Loop 2.3 over skipping to Stage 3, then `close 2.3` with viva deferred. Agent scaffolding/tests only.
+- **Design decision:** ContextVar (asyncio tasks copy context at creation → inheritance for spawned children, distinct traces for unbound siblings); transport binds its explicit protocol `trace_id` token-scoped and restores afterwards (no leakage). Inbound header → context binding is Stage 5 runtime work.
+- **Failures encountered:** red import (expected); pre-fixed test bug above.
+- **Commands/results (actual):** `pytest -q tests/networking/test_tracing.py tests/networking/test_transport.py` → 15 passed; member-3 suite + contracts → 58 passed; `ruff check` networking paths → clean.
+- **Mocked dependencies:** mock HTTP handlers incl. an async handler performing a nested post with only `current_trace()`.
+- **Integration owner:** Member 3 (networking); M1 consumes trace context for event records.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.1 (student-authored) — HealthMonitor `ALIVE → SUSPECTED` only.
+
+## Loop 3.1 — 2027-01-01 · Phase 3 · HealthMonitor ALIVE → SUSPECTED
+
+- **Requirement:** A04/D3 (failure suspicion); Stage 3 first exit: one missed/overdue heartbeat window ⇒ SUSPECTED (not DOWN yet).
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` — written first, red (`ModuleNotFoundError: fault_tolerance.health`), then green after implementation. Boundary pinned: silence `== suspect_ms` ⇒ ALIVE, `suspect_ms + 1ns` ⇒ SUSPECTED.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (`HealthMonitor`, `build_health_monitor`), `tests/fault_tolerance/test_health_monitor.py` (4 tests), records. **`AGENTS.md` NOT included** (see disclosure).
+- **Student contribution / authorship disclosure:** student sent NEXT, initially said "done" with no code in repo, then explicitly instructed the agent twice to write the code. Agent implemented under the updated working-tree `AGENTS.md`, which removed the student-authorship bullet present at START (commit `ea7edfd`). That edit is **uncommitted on a shared path (M1 steward), outside Member-3 ownership**; `AGENT_DEVELOPMENT_PROTOCOL.md` and `MEMBER_3_PROMPT.md` still describe Stage 3 as student-authored. Agent flagged the conflict before proceeding, proceeded only on repeated student instruction under the updated AGENTS, left `AGENTS.md` untouched/unstaged, and records the conflict here rather than claiming student authorship.
+- **Design decision:** pure `evaluate(now_ns)` over per-peer last-contact stamps; never-observed peers have no timer (ALIVE) this increment; conversion `suspect_ms × 1_000_000`; constructor reuses Loop 1.1 validation.
+- **Failures encountered:** student "done" with no implementation present (verified by search); initial class-name collision with imported Protocol (fixed by naming implementation `HealthMonitor` per test contract).
+- **Commands/results (actual):** `pytest -q tests/fault_tolerance/test_health_monitor.py` → 4 passed; member-3 suite + contracts → 62 passed; `ruff check` fault_tolerance paths → clean.
+- **Mocked dependencies:** none — fully deterministic injected monotonic times, no sleeps/threads/network.
+- **Integration owner:** Member 3 (fault_tolerance); runtime probing loop wires it in Stage 5.
+- **Viva:** deferred in batch (pending), now including the authorship-conflict question — see viva notes.
+- **Next task:** Loop 3.2 — `SUSPECTED → DOWN` after `down_ms`.
+
+## Loop 3.2 — 2027-01-01 · Phase 3 · HealthMonitor SUSPECTED → DOWN
+
+- **Requirement:** A04/D3; Stage 3 second exit — DOWN only after `down_ms` silence, boundaries pinned.
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` (+1) — red first (`SUSPECTED != DOWN` past down_ms), then green. Boundary: `== down_ms` ⇒ SUSPECTED, `+1ns` ⇒ DOWN.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (`_down_ns`, three-way evaluate), test, records. `AGENTS.md` (unstaged shared edit) excluded as in 3.1.
+- **Student contribution:** sent NEXT, then `close 3.2` (viva deferred). Agent implementation per updated AGENTS, as recorded in 3.1.
+- **Design decision:** stateless classification kept for this loop; known consequence — renewed contact snaps straight to ALIVE — explicitly deferred to 3.3 RECOVERING, which needs last-reported-state tracking.
+- **Commands/results (actual):** health tests → 5 passed; member-3 suite + contracts → 63 passed; Ruff clean.
+- **Mocked dependencies:** none (injected monotonic times).
+- **Integration owner:** Member 3; probing loop Stage 5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.3 — RECOVERING on renewed contact after SUSPECTED/DOWN.
+
+## Loop 3.3 — 2027-01-01 · Phase 3 · RECOVERING on renewed contact
+
+- **Requirement:** A04/D3; Stage 3 third exit — no snap-back DOWN→ALIVE on one contact.
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` (+4) — red first (3 failed, snap-back ALIVE), then green.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (per-peer `_reported` + `_recovering`; observe/evaluate layering), test, records. `AGENTS.md` excluded as before.
+- **Student contribution:** NEXT + `close 3.3` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** RECOVERING set by observe-after-unhealthy-report, cleared by a second contact or by renewed silence past thresholds; evaluate records reported state every call. Contact-count exit is weaker than 3.5 rejoin's verified catch-up — deliberate layering (monitor reports, recovery gates service).
+- **Commands/results (actual):** health → 9 passed; member-3 suite + contracts → 67 passed; Ruff clean.
+- **Mocked dependencies:** none (injected monotonic times).
+- **Integration owner:** Member 3; probing loop Stage 5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.4 — FaultControl install/clear container semantics.
+
+## Loop 3.4 — 2027-01-01 · Phase 3 · FaultControl validated storage
+
+- **Requirement:** A12/N2 groundwork; FaultControl protocol (`install`/`clear`) with INTERFACES.md validation rules.
+- **Acceptance test:** `tests/fault_tolerance/test_fault_control.py` — red first (module missing; then agent's `metadata-99` case impossible under shared FaultRule pattern — corrected to profile-unknown `metadata-4`), then green.
+- **Files:** `src/distributedfs/fault_tolerance/faults.py` (`LocalFaultControl`), test (14), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 3.4` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** validate-before-append (rejection mutates nothing); skew latest-wins via `wall_offset_ms()` scan (0 if none); clear idempotent. Rule *matching* against traffic deferred to Stage 4 transport wiring.
+- **Commands/results (actual):** fault-control → 14 passed; member-3 suite + contracts → 81 passed; Ruff clean.
+- **Mocked dependencies:** none.
+- **Integration owner:** Member 3; transport/admin consumption Stage 4–5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.5 — Recovery.rejoin verified catch-up gate.
+
+## Loop 3.5 — 2027-01-01 · Phase 3 · Recovery.rejoin verified gate
+
+- **Requirement:** A04/D3; Stage 3 exit (verified catch-up before service).
+- **Acceptance test:** `tests/fault_tolerance/test_recovery.py` — red first (module missing), then green. Pins call order progress→repair→progress, deadline-bounded lagging, repair-failure mapping.
+- **Files:** `src/distributedfs/fault_tolerance/recovery.py` (`LocalRecovery`), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 3.5` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** three-step sequence with final confirmation poll (commit may advance during repair); all failures fail closed `unavailable` and caller retries while gated; monotonic injected deadline, membership/volume untouched.
+- **Commands/results (actual):** recovery → 4 passed; member-3 suite + contracts → 85 passed; Ruff clean.
+- **Mocked dependencies:** scripted progress snapshots, fake monotonic clock, recording Files double.
+- **Integration owner:** Member 3; real progress/repair at Stage 5–6 integration.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.1 — transport delay-fault wiring.
+
+## Loop 4.1 — 2027-01-01 · Phase 4 · Transport delay fault
+
+- **Requirement:** A12/N1, E7 groundwork; Stage 4 first kind (delay).
+- **Acceptance test:** `tests/networking/test_delay_fault.py` — red first (`unexpected keyword 'sleep'`), then green with recording FakeSleep (no real waiting).
+- **Files:** `fault_tolerance/faults.py` (`delay_ms_for` max matching), `networking/transport.py` (sleep injection, `_apply_delay` inside `asyncio.timeout`, cap `min(delay, rpc_ms)`), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.1` (viva deferred).
+- **Design decision:** delay counts *inside* the RPC deadline so over-budget delay honestly times out (E7); duck-typed `delay_ms_for` keeps base-protocol doubles working; outbound-only (peer's own rules delay its replies).
+- **Commands/results (actual):** delay+transport+tracing → 19 passed; member-3 suite + contracts → 89 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep recording durations, mock HTTP handler.
+- **Integration owner:** Member 3; real-socket timing proof at Stage 6/E7.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.2 — drop kind (overrides delay).
+
+## Loop 4.3 — 2027-01-01 · Phase 4 · Transport partition fault
+
+- **Requirement:** A12, E2 groundwork; Stage 4 third kind (partition, transport level).
+- **Acceptance test:** `tests/networking/test_partition_fault.py` — red first (partition ignored, handlers invoked), then green. Pins both-directions reciprocal installs, nothing-sent, delay override, clear-restores.
+- **Files:** `fault_tolerance/faults.py` (`partitions`), `networking/transport.py` (gate order drop→partition→delay), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.3` (viva deferred).
+- **Design decision:** per-node outbound matching only; a real E2 partition additionally requires script-side reciprocal installation on every cross pair/node (Stage 5). Admin unaffected by construction (inbound/local), to be pinned with real routes in Stage 5.
+- **Commands/results (actual):** partition+drop+delay+transport+tracing → 26 passed; member-3 suite + contracts → 96 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep, mock handlers counting invocation via captured dicts; two independent transports for both-directions.
+- **Integration owner:** Member 3; E2 real-cluster proof Stage 6.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.4 — skew wall-offset wiring.
+
+## Loop 5.1 — 2027-01-01 · Phase 5 · FastAPI health + fault-admin routes
+
+- **Requirement:** A10/A12/A13 groundwork; Stage 5 first slice (assembly foundations with doubles).
+- **Acceptance test:** `tests/runtime/test_app.py` — red first (module missing), then green via httpx ASGITransport (real FastAPI stack, no server socket).
+- **Files:** `src/distributedfs/runtime/app.py` (`build_app`: `/internal/health`, `/admin/faults` POST/DELETE), test (7), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 5.1` (viva deferred).
+- **Design decision:** raw-body strict contract parsing (no framework coercion); bare 400 for malformed envelopes vs enveloped ErrorResponse after successful parse (INTERFACES rule); sender validated before clock merge; admin bare because non-internal. Split from original 5.1: status/dispatch/role-gating follow in 5.2+.
+- **Commands/results (actual):** app tests → 7 passed; member-3 suite + contracts → 106 passed; Ruff clean. Docker checks not run (Docker absent on this laptop).
+- **Mocked dependencies:** FakeClock, LocalFaultControl (real), ASGI transport.
+- **Integration owner:** Member 3 (runtime); M2/M4 handler registration 5.3+.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.2 — `/status` + `Status.current()` assembly.
+
+## Loop 5.2 — 2027-01-01 · Phase 5 · Status assembly + GET /status
+
+- **Requirement:** A13 (show each node's state); Stage 5 second slice.
+- **Acceptance test:** `tests/runtime/test_status.py` — red first (module missing; then agent fixture on suspect boundary correctly ALIVE, moved to 2s), then green.
+- **Files:** `src/distributedfs/runtime/status.py` (`LocalStatus`), `runtime/app.py` (optional status param + route), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close` (viva deferred).
+- **Design decision:** composition only — progress/monitor/logical/count injected; voter-without-progress defaults follower/0/None (never invent leadership); route registered only when provider supplied (5.1 compat).
+- **Sync note:** peer implementations exist on `origin/dev` (branch 47 behind) — merging dev is a separate supervised step before real factory assembly (5.4+); doubles used here.
+- **Commands/results (actual):** status+app → 11 passed; member-3 suite + contracts → 110 passed; Ruff clean.
+- **Mocked dependencies:** progress lambda, logical holder over FakeClock, count lambda; real HealthMonitor.
+- **Integration owner:** Member 3; M1/M2/M4 providers at assembly/sync.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.3 — internal Raft/storage dispatch to handler doubles.
+
+## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
+
+- **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
+- **Acceptance test:** `tests/networking/test_drop_fault.py` — red first (drop ignored), then green. Pins: handler never invoked, no delay sleep when both rules match, clear restores.
+- **Files:** `fault_tolerance/faults.py` (`drops`), `networking/transport.py` (drop gate before delay in `_apply_delay`), test (3), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.2` (viva deferred).
+- **Design decision:** drop checked before delay (drop overrides delay per INTERFACES); immediate typed `unavailable` rather than hanging to deadline — deterministic owned-link simulation; send event still recorded (attempt happened, wire saw nothing).
+- **Commands/results (actual):** drop+delay+transport+tracing → 22 passed; member-3 suite + contracts → 92 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep, mock HTTP handler invocation counting via captured dict.
+- **Integration owner:** Member 3; real-link proof E7 Stage 6.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.3 — partition matching (transport level).
+
+## Loop 4.4 — 2027-01-01 · Phase 4 · Transport skew fault
+
+- **Requirement:** A12/A02 groundwork, E3 setup; Stage 4 fourth kind (skew) + clear.
+- **Acceptance test:** `tests/networking/test_skew_fault.py` — red first (`unexpected keyword 'wall_now'`), then green with fixed injected wall clock (exact ± offsets asserted, no real-time flakiness).
+- **Files:** `networking/transport.py` (`wall_now` injection, `_wall_offset_ms`, offset only in `_record` wall field), test (3), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.4` (viva deferred); also answered push-size query: Loop 4.3 commit = 115 insertions/3 deletions (code+tests 91/2, docs 24/1).
+- **Design decision:** skew offsets emitted wall timestamps only — monotonic_ns, deadlines, timers, and traffic success untouched; M1's real Clock/Events must apply the same offset at integration (noted).
+- **Commands/results (actual):** skew+networking → 29 passed; member-3 suite + contracts → 99 passed; Ruff clean.
+- **Mocked dependencies:** fixed wall_now lambda, FakeSleep, mock HTTP.
+- **Integration owner:** Member 3 (transport); M1 events integration pending.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 5.1 — FastAPI runtime assembly foundations (doubles first).
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.
