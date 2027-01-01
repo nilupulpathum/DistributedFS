@@ -3,8 +3,10 @@
 import argparse
 import base64
 import hashlib
+import os
 import sys
 from pathlib import Path
+import time
 from typing import Sequence
 from uuid import uuid4
 
@@ -12,11 +14,23 @@ import httpx
 from pydantic import ValidationError
 
 from distributedfs.common.errors import ErrorResponse, OperationError
-from distributedfs.common.models import ApplyResult, ClusterStatus, MAX_BYTES, Upload
+from distributedfs.common.models import (
+    ApplyResult,
+    ClusterStatus,
+    MAX_BYTES,
+    NodeConfig,
+    Upload,
+)
 
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8001"
 DEFAULT_TIMEOUT_SECONDS = 5.0
+RETRYABLE_UPLOAD_CODES = {
+    "not_leader",
+    "no_quorum",
+    "insufficient_replicas",
+    "unavailable",
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -69,6 +83,36 @@ def fetch_status(api_client: httpx.Client) -> ClusterStatus:
         ) from exc
 
 
+def configured_voter_urls() -> dict[str, str]:
+    """Load configured voters and map them to their documented host ports."""
+    config_value = os.environ.get("DFS_CONFIG")
+    if config_value:
+        config_path = Path(config_value)
+    else:
+        profile = os.environ.get("DFS_PROFILE", "demonstration")
+        if profile not in {"development", "demonstration"}:
+            raise OperationError(
+                ErrorResponse(code="invalid", detail=f"Unknown DFS_PROFILE: {profile}")
+            )
+        config_path = Path.cwd() / "config" / f"{profile}.json"
+
+    try:
+        config = NodeConfig.model_validate_json(config_path.read_bytes())
+    except OSError as exc:
+        raise OperationError(
+            ErrorResponse(code="unavailable", detail=f"Unable to read {config_path}")
+        ) from exc
+    except ValidationError as exc:
+        raise OperationError(
+            ErrorResponse(code="invalid", detail=f"Invalid node config: {exc}")
+        ) from exc
+
+    return {
+        node: f"http://127.0.0.1:{8000 + int(node.rsplit('-', maxsplit=1)[1])}"
+        for node in config.metadata
+    }
+
+
 def upload_file(path: Path, api_client: httpx.Client) -> ApplyResult:
     """Upload one bounded local file using the shared Upload contract."""
     try:
@@ -105,57 +149,100 @@ def upload_file(path: Path, api_client: httpx.Client) -> ApplyResult:
             ErrorResponse(code="invalid", detail=f"Invalid upload: {exc}")
         ) from exc
 
-    try:
-        response = api_client.post(
-            "/files",
-            content=upload.model_dump_json(),
-            headers={"content-type": "application/json", "x-trace-id": str(trace_id)},
+    voter_urls = configured_voter_urls()
+    if not voter_urls:
+        raise OperationError(
+            ErrorResponse(code="unavailable", detail="No configured metadata voters")
         )
-    except httpx.TimeoutException as exc:
-        raise OperationError(
-            ErrorResponse(code="timeout", detail="Upload outcome is unknown")
-        ) from exc
-    except httpx.RequestError as exc:
-        raise OperationError(
-            ErrorResponse(code="unavailable", detail=f"Upload request failed: {exc}")
-        ) from exc
 
-    if not response.is_success:
+    candidates = list(voter_urls)
+    current = "metadata-1" if "metadata-1" in voter_urls else candidates[0]
+    attempted: set[str] = set()
+    last_error: ErrorResponse | None = None
+    deadline = time.monotonic() + DEFAULT_TIMEOUT_SECONDS
+    body = upload.model_dump_json()
+    headers = {"content-type": "application/json", "x-trace-id": str(trace_id)}
+
+    while len(attempted) < len(candidates):
+        if current in attempted:
+            current = next((node for node in candidates if node not in attempted), "")
+        if not current:
+            break
+
+        attempted.add(current)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise OperationError(
+                ErrorResponse(code="timeout", detail="Upload attempt cycle timed out")
+            )
         try:
-            error = ErrorResponse.model_validate_json(response.content)
+            response = api_client.post(
+                f"{voter_urls[current]}/files",
+                content=body,
+                headers=headers,
+                timeout=remaining,
+            )
+        except httpx.TimeoutException as exc:
+            raise OperationError(
+                ErrorResponse(code="timeout", detail="Upload outcome is unknown")
+            ) from exc
+        except httpx.RequestError as exc:
+            last_error = ErrorResponse(
+                code="unavailable", detail=f"Upload request failed: {exc}"
+            )
+            current = next((node for node in candidates if node not in attempted), "")
+            continue
+
+        if not response.is_success:
+            try:
+                error = ErrorResponse.model_validate_json(response.content)
+            except ValidationError as exc:
+                raise OperationError(
+                    ErrorResponse(code="corrupt", detail="Invalid upload error response")
+                ) from exc
+            if error.code not in RETRYABLE_UPLOAD_CODES:
+                raise OperationError(error)
+            last_error = error
+            if error.leader in voter_urls and error.leader not in attempted:
+                current = error.leader
+            else:
+                current = next(
+                    (node for node in candidates if node not in attempted), ""
+                )
+            continue
+
+        try:
+            result = ApplyResult.model_validate_json(response.content)
         except ValidationError as exc:
             raise OperationError(
-                ErrorResponse(code="corrupt", detail="Invalid upload error response")
+                ErrorResponse(code="corrupt", detail="Invalid upload result")
             ) from exc
-        raise OperationError(error)
 
-    try:
-        result = ApplyResult.model_validate_json(response.content)
-    except ValidationError as exc:
-        raise OperationError(
-            ErrorResponse(code="corrupt", detail="Invalid upload result")
-        ) from exc
+        if result.request_id != request_id:
+            raise OperationError(
+                ErrorResponse(code="corrupt", detail="Upload result request ID mismatch")
+            )
+        if result.outcome != "created":
+            raise OperationError(
+                ErrorResponse(code=result.outcome, detail=f"Upload {result.outcome}")
+            )
+        if (
+            result.file is None
+            or result.file.request_id != upload.request_id
+            or result.file.filename != upload.filename
+            or result.file.size != upload.size
+            or result.file.sha256 != upload.sha256
+        ):
+            raise OperationError(
+                ErrorResponse(code="corrupt", detail="Created upload result is incomplete")
+            )
+        return result
 
-    if result.request_id != request_id:
-        raise OperationError(
-            ErrorResponse(code="corrupt", detail="Upload result request ID mismatch")
-        )
-    if result.outcome != "created":
-        raise OperationError(
-            ErrorResponse(code=result.outcome, detail=f"Upload {result.outcome}")
-        )
-    if (
-        result.file is None
-        or result.file.request_id != upload.request_id
-        or result.file.filename != upload.filename
-        or result.file.size != upload.size
-        or result.file.sha256 != upload.sha256
-    ):
-        raise OperationError(
-            ErrorResponse(code="corrupt", detail="Created upload result is incomplete")
-        )
-
-    return result
+    if last_error is not None:
+        raise OperationError(last_error)
+    raise OperationError(
+        ErrorResponse(code="unavailable", detail="No configured voter accepted upload")
+    )
 
 
 def main(

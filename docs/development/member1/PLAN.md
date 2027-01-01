@@ -2,7 +2,7 @@
 
 Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is locally validated. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Current increment** — Complete one upload POST and validate the committed result and failure cases. Leader hints and timeout retry are separate increments.
+**Current increment** — Retry an ambiguous upload timeout within the client deadline while preserving request ID, trace ID, and payload.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is 
 | 4a | `src/distributedfs/client/` | Parse documented CLI commands | `argparse` | Complete: parse `status`, `list`, `upload PATH`, `download FILENAME --output PATH`; reject missing commands or arguments |
 | 4b | `src/distributedfs/client/` | Implement `status` | Mock API and ErrorResponse | Complete: GET `/status`; validate and print `ClusterStatus` or report API error/timeout |
 | 4c1 | `src/distributedfs/client/` | Build one validated upload request | Mock API, temporary source, fixed UUIDs | Complete: bound source read to 64 KiB + 1, POST contract payload, verify created result and explicit API errors |
-| 4c2 | `src/distributedfs/client/` | Follow configured leader hints | Mock API and ErrorResponse | Follow only known voter IDs; bound attempts and rediscovery |
+| 4c2 | `src/distributedfs/client/` | Follow configured leader hints | Mock API and ErrorResponse | Complete: follow only configured voter IDs; try each voter at most once within the attempt-cycle deadline |
 | 4c3 | `src/distributedfs/client/` | Retry an ambiguous upload timeout | Mock API and ErrorResponse | Retry with the same request ID, trace ID and payload within the client deadline |
 | 4d | `src/distributedfs/client/` | Implement `list` | Mock API and ErrorResponse | GET `/files`; print verified catalog or report API error |
 | 4e | `src/distributedfs/client/` | Implement `download` | Mock API, ErrorResponse, temporary output | GET `/files/{filename}`; verify bytes and handle damaged data or unwritable output |

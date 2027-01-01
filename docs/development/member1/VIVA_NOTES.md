@@ -134,6 +134,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 4c2 — configured upload leader hints
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why map hints through configured voters?** A hint is a voter ID, not a URL. Config mapping restricts requests to known voters and documented loopback ports.
+2. **How does the attempt bound prevent loops?** Each configured voter is tried at most once. Repeated or unconfigured hints fall back to an untried configured voter, so the finite voter set guarantees termination.
+3. **Why keep body and trace ID stable?** The attempts belong to one logical upload. Stable request ID/body preserves idempotency; stable trace ID correlates attempts.
+
+**Feedback:** Correct. MockTransport verifies a configured redirect, rejection of an unconfigured hint, and finite rediscovery. Timeout retry and a live cluster remain unverified in this loop.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
