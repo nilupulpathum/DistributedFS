@@ -22,7 +22,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (4.1)** — Transport delay wiring: `delay_ms_for` max-matching, sleep injected and inside the `rpc_ms` deadline, capped at budget.
 
-**Next increment (4.2)** — Drop kind: matching outbound calls fail as `unavailable` without sending (drop overrides delay); clear restores.
+**Completed (4.2)** — Drop kind: `drops()` matching, gate before delay (overrides), fail `unavailable` with nothing sent; clear restores.
+
+**Next increment (4.3)** — Partition kind at transport level: cross-group peers unreachable both ways via per-node rules (script-side both-directions install in 5.x/`faults.py`); admin local to node unaffected by construction (outbound-only matching).
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

@@ -150,6 +150,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 4.2 — drop kind (overrides delay).
 
+## Loop 4.2 — 2027-01-01 · Phase 4 · Transport drop fault
+
+- **Requirement:** A12, E7 second arm; Stage 4 second kind (drop).
+- **Acceptance test:** `tests/networking/test_drop_fault.py` — red first (drop ignored), then green. Pins: handler never invoked, no delay sleep when both rules match, clear restores.
+- **Files:** `fault_tolerance/faults.py` (`drops`), `networking/transport.py` (drop gate before delay in `_apply_delay`), test (3), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 4.2` (viva deferred).
+- **Design decision:** drop checked before delay (drop overrides delay per INTERFACES); immediate typed `unavailable` rather than hanging to deadline — deterministic owned-link simulation; send event still recorded (attempt happened, wire saw nothing).
+- **Commands/results (actual):** drop+delay+transport+tracing → 22 passed; member-3 suite + contracts → 92 passed; Ruff clean.
+- **Mocked dependencies:** FakeSleep, mock HTTP handler invocation counting via captured dict.
+- **Integration owner:** Member 3; real-link proof E7 Stage 6.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.3 — partition matching (transport level).
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

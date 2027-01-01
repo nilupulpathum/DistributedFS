@@ -93,3 +93,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why is the delay sleep *inside* `asyncio.timeout(rpc_ms)` and capped at `rpc_ms` — what would E7 observe if it were outside/uncapped?
 2. Multiple matching delay rules take the maximum, applied once. Defend max vs sum vs first-match against the INTERFACES wording.
 3. Delay is outbound-only from this node. How does a *reply* ever get delayed in a two-node experiment, and who installs what?
+
+## Loop 4.2 — drop fault (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–4.2 (36 questions). Must clear before final sign-off.
+
+1. Drop overrides delay and fails immediately as `unavailable` — why not simulate a real lost packet by hanging until the RPC deadline? What does each choice do to E7 timing evidence?
+2. The send event is recorded although nothing reached the wire. Is that honest evidence or a lie in the trace? Defend with the message_id pairing rule.
+3. A drop raises `unavailable`, not `timeout`: what must the *caller* conclude differently about outcome-unknown vs definitely-not-sent?

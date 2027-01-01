@@ -140,11 +140,19 @@ class EnvelopeTransport:
         return reply.body
 
     async def _apply_delay(self, peer: NodeId) -> None:
-        """Sleep the maximum matching delay capped at the RPC budget.
+        """Apply matching fault rules: drop first, then delay.
 
-        Faults objects without ``delay_ms_for`` (test doubles for the
-        base protocol) simply impose no delay.
+        A matching drop rule (Loop 4.2) fails the call as
+        ``unavailable`` without sending anything and overrides any
+        delay. Otherwise sleep the maximum matching delay capped at
+        the RPC budget. Faults objects without these helpers (test
+        doubles for the base protocol) simply impose nothing.
         """
+        drops = getattr(self._faults, "drops", None)
+        if callable(drops) and drops(peer):
+            raise OperationError(ErrorResponse(
+                code="unavailable", detail=f"request to {peer} dropped by fault rule",
+            ))
         delay_for = getattr(self._faults, "delay_ms_for", None)
         if not callable(delay_for):
             return
