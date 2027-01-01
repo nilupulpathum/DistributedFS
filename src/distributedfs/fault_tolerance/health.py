@@ -5,7 +5,10 @@ membership, and never uses wall-clock time. A peer with no observed
 contact is ALIVE (no timer runs before first contact); once observed, a
 peer becomes SUSPECTED iff the silence since last contact strictly
 exceeds ``suspect_ms``, and DOWN iff the silence strictly exceeds
-``down_ms``. RECOVERING on renewed contact lands in Loop 3.3.
+``down_ms``. Renewed contact after a peer was *reported* SUSPECTED or
+DOWN enters RECOVERING (Loop 3.3) instead of snapping back to ALIVE; a
+second subsequent contact clears RECOVERING to ALIVE, while renewed
+silence past the thresholds reports SUSPECTED/DOWN again.
 """
 from distributedfs.common.models import NodeConfig, NodeHealth, NodeId
 from distributedfs.runtime.config import validate_node_config
@@ -25,10 +28,17 @@ class HealthMonitor:
         self._last_contact_ns: dict[str, int | None] = {
             peer: None for peer in self._peers
         }
+        # last state actually reported by evaluate(); drives RECOVERING
+        self._reported: dict[str, str] = {peer: "ALIVE" for peer in self._peers}
+        self._recovering: dict[str, bool] = {peer: False for peer in self._peers}
 
     def observe(self, peer: NodeId, now_ns: int) -> None:
         if peer not in self._last_contact_ns:
             raise ValueError(f"unknown or self peer {peer!r} for node {self._node!r}")
+        if self._reported[peer] in ("SUSPECTED", "DOWN"):
+            self._recovering[peer] = True
+        elif self._recovering[peer]:
+            self._recovering[peer] = False  # second contact: recovery complete
         self._last_contact_ns[peer] = now_ns
 
     def evaluate(self, now_ns: int) -> tuple[NodeHealth, ...]:
@@ -40,8 +50,13 @@ class HealthMonitor:
                 state = "DOWN"
             elif now_ns - last > self._suspect_ns:
                 state = "SUSPECTED"
+            elif self._recovering[peer]:
+                state = "RECOVERING"
             else:
                 state = "ALIVE"
+            if state in ("SUSPECTED", "DOWN"):
+                self._recovering[peer] = False  # silent again: not recovering
+            self._reported[peer] = state
             result.append(NodeHealth(node=peer, state=state))
         return tuple(result)
 

@@ -14,7 +14,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (3.2)** — `SUSPECTED → DOWN` after `down_ms` of silence (strict >, boundary stays SUSPECTED); stateless three-way classification in `evaluate`.
 
-**Next increment (3.3)** — Renewed contact after SUSPECTED/DOWN enters `RECOVERING` (not straight to ALIVE); requires tracking last-reported state alongside last-contact.
+**Completed (3.3)** — `RECOVERING` on renewed contact after reported SUSPECTED/DOWN; second contact clears to ALIVE; renewed silence re-reports SUSPECTED/DOWN. HealthMonitor state machine complete.
+
+**Next increment (3.4)** — FaultControl storage basics: in-memory rule list with `install`/`clear` semantics (validation delegated to Stage 4 kinds; this loop only the container + clear-between-trials contract).
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 

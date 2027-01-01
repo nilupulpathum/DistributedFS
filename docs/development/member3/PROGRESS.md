@@ -98,6 +98,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 3.3 — RECOVERING on renewed contact after SUSPECTED/DOWN.
 
+## Loop 3.3 — 2027-01-01 · Phase 3 · RECOVERING on renewed contact
+
+- **Requirement:** A04/D3; Stage 3 third exit — no snap-back DOWN→ALIVE on one contact.
+- **Acceptance test:** `tests/fault_tolerance/test_health_monitor.py` (+4) — red first (3 failed, snap-back ALIVE), then green.
+- **Files:** `src/distributedfs/fault_tolerance/health.py` (per-peer `_reported` + `_recovering`; observe/evaluate layering), test, records. `AGENTS.md` excluded as before.
+- **Student contribution:** NEXT + `close 3.3` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** RECOVERING set by observe-after-unhealthy-report, cleared by a second contact or by renewed silence past thresholds; evaluate records reported state every call. Contact-count exit is weaker than 3.5 rejoin's verified catch-up — deliberate layering (monitor reports, recovery gates service).
+- **Commands/results (actual):** health → 9 passed; member-3 suite + contracts → 67 passed; Ruff clean.
+- **Mocked dependencies:** none (injected monotonic times).
+- **Integration owner:** Member 3; probing loop Stage 5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.4 — FaultControl install/clear container semantics.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

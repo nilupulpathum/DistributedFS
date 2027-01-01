@@ -61,3 +61,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why two thresholds (`suspect`, `down`) instead of one binary alive/dead cutoff? What different decisions do SUSPECTED vs DOWN license?
 2. At exactly `down_ms` of silence the peer is SUSPECTED, not DOWN — defend strict `>` again at this boundary, in terms of a false-DOWN cost.
 3. `evaluate` is stateless, so renewed contact snaps DOWN → ALIVE today. Why is that wrong for rejoin safety, and what state must 3.3 add?
+
+## Loop 3.3 — RECOVERING (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–3.3 (24 questions). Must clear before final sign-off.
+
+1. Why is RECOVERING driven by *reported* state (last evaluate) rather than raw elapsed silence at observe time? What race does that choice create/avoid with a polling loop?
+2. A second contact clears RECOVERING → ALIVE. Why is contact-count not proof of catch-up, and what must Loop 3.5's rejoin check instead?
+3. A RECOVERING peer goes silent past `suspect` again — trace the exact state sequence and defend clearing the recovering flag there.

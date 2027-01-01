@@ -65,6 +65,43 @@ def test_peer_becomes_down_only_after_down_interval():
     assert all(now[p] == "ALIVE" for p in PEERS[1:])
 
 
+def test_renewed_contact_after_down_enters_recovering_then_alive():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    assert states(monitor, DOWN_NS + 1)["metadata-2"] == "DOWN"
+    t = DOWN_NS + 1
+    monitor.observe("metadata-2", t)  # first renewed contact
+    assert states(monitor, t)["metadata-2"] == "RECOVERING"
+    monitor.observe("metadata-2", t + 1)  # second contact clears recovery
+    assert states(monitor, t + 1)["metadata-2"] == "ALIVE"
+
+
+def test_renewed_contact_after_suspected_enters_recovering():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    assert states(monitor, SUSPECT_NS + 1)["metadata-2"] == "SUSPECTED"
+    monitor.observe("metadata-2", SUSPECT_NS + 1)
+    assert states(monitor, SUSPECT_NS + 1)["metadata-2"] == "RECOVERING"
+
+
+def test_renewed_contact_while_alive_never_recovers():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    assert states(monitor, 1)["metadata-2"] == "ALIVE"
+    monitor.observe("metadata-2", 2)
+    assert states(monitor, 2)["metadata-2"] == "ALIVE"
+
+
+def test_recovering_peer_going_silent_again_is_suspected_not_stuck():
+    monitor = HealthMonitor("metadata-1", CONFIG)
+    monitor.observe("metadata-2", 0)
+    assert states(monitor, SUSPECT_NS + 1)["metadata-2"] == "SUSPECTED"
+    monitor.observe("metadata-2", SUSPECT_NS + 1)
+    assert states(monitor, SUSPECT_NS + 1)["metadata-2"] == "RECOVERING"
+    # no further contact: silence grows past suspect again
+    assert states(monitor, 2 * SUSPECT_NS + 2)["metadata-2"] == "SUSPECTED"
+
+
 def test_observe_rejects_unknown_and_self_peers():
     monitor = HealthMonitor("metadata-1", CONFIG)
     with pytest.raises(ValueError):
