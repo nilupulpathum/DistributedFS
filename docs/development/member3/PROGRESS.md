@@ -111,6 +111,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 3.4 — FaultControl install/clear container semantics.
 
+## Loop 3.4 — 2027-01-01 · Phase 3 · FaultControl validated storage
+
+- **Requirement:** A12/N2 groundwork; FaultControl protocol (`install`/`clear`) with INTERFACES.md validation rules.
+- **Acceptance test:** `tests/fault_tolerance/test_fault_control.py` — red first (module missing; then agent's `metadata-99` case impossible under shared FaultRule pattern — corrected to profile-unknown `metadata-4`), then green.
+- **Files:** `src/distributedfs/fault_tolerance/faults.py` (`LocalFaultControl`), test (14), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 3.4` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** validate-before-append (rejection mutates nothing); skew latest-wins via `wall_offset_ms()` scan (0 if none); clear idempotent. Rule *matching* against traffic deferred to Stage 4 transport wiring.
+- **Commands/results (actual):** fault-control → 14 passed; member-3 suite + contracts → 81 passed; Ruff clean.
+- **Mocked dependencies:** none.
+- **Integration owner:** Member 3; transport/admin consumption Stage 4–5.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 3.5 — Recovery.rejoin verified catch-up gate.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

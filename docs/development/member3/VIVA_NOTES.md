@@ -69,3 +69,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why is RECOVERING driven by *reported* state (last evaluate) rather than raw elapsed silence at observe time? What race does that choice create/avoid with a polling loop?
 2. A second contact clears RECOVERING → ALIVE. Why is contact-count not proof of catch-up, and what must Loop 3.5's rejoin check instead?
 3. A RECOVERING peer goes silent past `suspect` again — trace the exact state sequence and defend clearing the recovering flag there.
+
+## Loop 3.4 — FaultControl storage (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–3.4 (27 questions). Must clear before final sign-off.
+
+1. Why must a rejected `install` mutate nothing (validate-before-append)? What experiment corruption does partial mutation cause?
+2. Skew "replaces" rather than accumulates and drop/partition require `ms==0` while delay requires `ms>0` — where do these rules come from and what breaks if relaxed?
+3. `clear()` is idempotent and empties *all* rules — why is that the right trial-boundary semantics for E1–E7 evidence?
