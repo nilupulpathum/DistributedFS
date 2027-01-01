@@ -1,6 +1,6 @@
 # Member 1 · Progress
 
-Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d and 4a are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360` and `443bddd`. Loop 4b is validated and awaiting commit. No implementation integration is recorded.
+Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d, 4a and 4b are committed and pushed as `e350871`, `04e3319`, `6f49b2c`, `80ad50a`, `479c84c`, `3ec55c3`, `6175023`, `500b360`, `443bddd` and `59e7630`. Loop 4c1 is validated and awaiting commit. No implementation integration is recorded.
 
 ## Loop 1 — deterministic skewed message pair
 
@@ -149,6 +149,21 @@ Branch `member1`. Loops 1, 2a, 2b, 2c, 3a, 3b, 3c, 3d and 4a are committed and p
 - **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
 - **Intended commit subject:** `feat: add status CLI command`.
 - **Next:** Implement upload using POST `/files`, bounded leader hints and the same UUID across timeout retry.
+
+## Loop 4c1 — single-attempt upload request
+
+- **Date / requirement:** 2027-01-01; A11/A13/P3.
+- **Acceptance:** A temporary local file creates one typed `Upload` POST to `/files`; body contains basename, byte count, SHA-256 and padded base64, with request UUID and trace header. A matching created `ApplyResult` prints as JSON; API conflict and oversized input return errors, with oversized data never sent.
+- **Files:** Modified `src/distributedfs/client/cli.py`; created `tests/client/test_upload_command.py`; updated this plan, progress and viva notes.
+- **Student contribution:** Answered three viva questions and confirmed understanding. The agent authored the upload path and tests; no student implementation is claimed.
+- **Dependency / interface:** Existing `Upload`, `ApplyResult`, `ErrorResponse`, `MAX_BYTES`, HTTPX and POST `/files`. Filename comes from the local basename. No shared contract or dependency change.
+- **Design:** Read at most `MAX_BYTES + 1`, reject oversized bytes, create one request/trace ID pair, validate the server result and require matching request/file identity and digest. This increment sends one attempt only.
+- **Failure encountered:** Initial focused tests showed the upload command was still unimplemented; implementation added the request path and explicit error handling.
+- **Validation:** `docker compose build metadata-1` — passed. `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/client/test_upload_command.py tests/client/test_status_command.py tests/client/test_cli_parser.py` — 13 passed. Required suite: `docker compose run --rm --no-deps metadata-1 python -m pytest -q tests/contracts tests/ordering tests/observability tests/client tests/integration/ordering -m "not cluster"` — 46 passed. `docker compose run --rm --no-deps metadata-1 python -m ruff check src/distributedfs/client tests/client` — passed. `git diff --check` — passed.
+- **Test limits:** HTTPX MockTransport only. This increment does not follow a leader hint or retry an ambiguous timeout, and does not verify a live M4 service or filesystem failures other than an oversized file.
+- **Viva:** Student's answers and confirmation are recorded in [VIVA_NOTES.md](VIVA_NOTES.md).
+- **Intended commit subject:** `feat: add single-attempt upload CLI`.
+- **Next:** Add bounded handling of configured `not_leader` hints in loop 4c2.
 
 ## Resume
 

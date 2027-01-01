@@ -2,7 +2,7 @@
 
 Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is locally validated. Preserve [role boundaries](../../OWNERSHIP.md).
 
-**Current increment** — Implement `upload` with verified leader redirects, stable request IDs on timeout retry, and explicit results/errors.
+**Current increment** — Complete one upload POST and validate the committed result and failure cases. Leader hints and timeout retry are separate increments.
 
 | Stage | Area | Objective | Dependency | Test and exit condition |
 |---|---|---|---|---|
@@ -16,7 +16,9 @@ Branch `member1`. Loop 1 adds deterministic skewed message-pair fixtures and is 
 | 3d | `tests/ordering/` | Compare logical order with physical baseline | Skewed paired events and `order_events()` | Complete: wall sorting puts receive first with a negative delta; logical sorting puts send first with a positive delta |
 | 4a | `src/distributedfs/client/` | Parse documented CLI commands | `argparse` | Complete: parse `status`, `list`, `upload PATH`, `download FILENAME --output PATH`; reject missing commands or arguments |
 | 4b | `src/distributedfs/client/` | Implement `status` | Mock API and ErrorResponse | Complete: GET `/status`; validate and print `ClusterStatus` or report API error/timeout |
-| 4c | `src/distributedfs/client/` | Implement `upload` | Mock API and ErrorResponse | POST `/files`; bounded leader hints, preserve request UUID across timeout retry, report committed result/errors |
+| 4c1 | `src/distributedfs/client/` | Build one validated upload request | Mock API, temporary source, fixed UUIDs | Complete: bound source read to 64 KiB + 1, POST contract payload, verify created result and explicit API errors |
+| 4c2 | `src/distributedfs/client/` | Follow configured leader hints | Mock API and ErrorResponse | Follow only known voter IDs; bound attempts and rediscovery |
+| 4c3 | `src/distributedfs/client/` | Retry an ambiguous upload timeout | Mock API and ErrorResponse | Retry with the same request ID, trace ID and payload within the client deadline |
 | 4d | `src/distributedfs/client/` | Implement `list` | Mock API and ErrorResponse | GET `/files`; print verified catalog or report API error |
 | 4e | `src/distributedfs/client/` | Implement `download` | Mock API, ErrorResponse, temporary output | GET `/files/{filename}`; verify bytes and handle damaged data or unwritable output |
 | 5 | `scripts/workload.py` | Drive two writers with a common start barrier | CLI fixture | Both timestamped outcomes retained including read values |
@@ -44,7 +46,7 @@ Loop 3c acceptance test: include one complete pair, a duplicate send for that ID
 
 Loop 3d is validated with intended subject `test: compare logical and wall trace order`. The paired fixture has a negative receive-minus-send wall delta, but `order_events()` keeps send before receive with a positive logical delta.
 
-Loop 4a is validated with intended subject `feat: parse client commands`. Loop 4b is validated with intended subject `feat: add status CLI command`, using the existing GET `/status` interface. Next is 4c, `upload`.
+Loop 4a is validated with intended subject `feat: parse client commands`. Loop 4b is validated with intended subject `feat: add status CLI command`, using the existing GET `/status` interface. Upload is split into 4c1 request construction, 4c2 configured leader hints and 4c3 timeout retry.
 
 **Initial dependency strategy** — Use a fake wall and monotonic source, fixed UUIDs, a temporary event sink and HTTPX MockTransport returning a leader hint, timeout and committed result.
 

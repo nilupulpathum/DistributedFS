@@ -122,6 +122,18 @@
 
 **Understanding confirmation:** Student confirmed understanding before the loop records were updated.
 
+## Loop 4c1 — single-attempt upload request
+
+**Questions and student answers (2027-01-01)**
+
+1. **Why read only `MAX_BYTES + 1`?** It detects oversize without loading an unbounded local file and can reject after one byte past the limit.
+2. **Why create request and trace IDs once?** The request ID provides idempotency; the trace ID correlates the logical operation. Future retries must preserve both IDs and the same bytes.
+3. **Why verify result identity and metadata?** It ensures the returned committed result corresponds to this request and its filename, size and digest. Any non-created outcome is a failed upload, not success.
+
+**Feedback:** Correct. The test verifies the contract payload, the matching result, an API conflict and pre-network rejection of oversized input. Retry and leader-hint behavior are intentionally left for later increments.
+
+**Understanding confirmation:** Student confirmed understanding before the loop records were updated.
+
 For each [development loop](PROGRESS.md) add three questions tied to the actual diff. Answer independently before agent feedback. Record the invariant, why this mechanism is needed, how it works, a failure trace, a neighbouring interface, one rejected alternative and what the tests do and do not prove. Link to a measured trial when available.
 
 Keep the student's explanation separate from peer or agent feedback. Mark unclear points for another rehearsal. No measured trials are recorded yet.
