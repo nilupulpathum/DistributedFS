@@ -77,3 +77,11 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Why must a rejected `install` mutate nothing (validate-before-append)? What experiment corruption does partial mutation cause?
 2. Skew "replaces" rather than accumulates and drop/partition require `ms==0` while delay requires `ms>0` — where do these rules come from and what breaks if relaxed?
 3. `clear()` is idempotent and empties *all* rules — why is that the right trial-boundary semantics for E1–E7 evidence?
+
+## Loop 3.5 — Recovery.rejoin gate (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–3.5 (30 questions). Must clear before final sign-off.
+
+1. Why must rejoin poll progress *and* run repair *and* re-confirm progress — what failure does each step catch that the others miss?
+2. The deadline fires while still lagging: why fail closed with `unavailable` instead of returning and letting the node serve while catching up in background?
+3. Repair raises: trace exactly what the caller sees and what state the node remains in. Why is "serve anyway, repair eventually" unsafe for E4 evidence?

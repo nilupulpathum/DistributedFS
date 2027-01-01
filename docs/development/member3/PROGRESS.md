@@ -124,6 +124,19 @@ Branch `member3`. Phase 1 (Foundations) in progress. Loop 1.1 done locally; push
 - **Viva:** deferred in batch (pending) — see viva notes.
 - **Next task:** Loop 3.5 — Recovery.rejoin verified catch-up gate.
 
+## Loop 3.5 — 2027-01-01 · Phase 3 · Recovery.rejoin verified gate
+
+- **Requirement:** A04/D3; Stage 3 exit (verified catch-up before service).
+- **Acceptance test:** `tests/fault_tolerance/test_recovery.py` — red first (module missing), then green. Pins call order progress→repair→progress, deadline-bounded lagging, repair-failure mapping.
+- **Files:** `src/distributedfs/fault_tolerance/recovery.py` (`LocalRecovery`), test (4), records. `AGENTS.md` excluded.
+- **Student contribution:** NEXT + `close 3.5` (viva deferred); agent implementation per updated AGENTS as recorded in 3.1.
+- **Design decision:** three-step sequence with final confirmation poll (commit may advance during repair); all failures fail closed `unavailable` and caller retries while gated; monotonic injected deadline, membership/volume untouched.
+- **Commands/results (actual):** recovery → 4 passed; member-3 suite + contracts → 85 passed; Ruff clean.
+- **Mocked dependencies:** scripted progress snapshots, fake monotonic clock, recording Files double.
+- **Integration owner:** Member 3; real progress/repair at Stage 5–6 integration.
+- **Viva:** deferred in batch (pending) — see viva notes.
+- **Next task:** Loop 4.1 — transport delay-fault wiring.
+
 ## Resume
 
 Read [plan](PLAN.md) and [viva notes](VIVA_NOTES.md), then compare `git status --short --branch`, `git log -5 --oneline` and the remote tracking branch. Restore the last completed task, outstanding approvals and next increment. Never assume a pending push was approved.

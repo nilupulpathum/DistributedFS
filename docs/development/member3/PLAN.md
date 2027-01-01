@@ -18,7 +18,9 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (3.4)** — FaultControl container: `LocalFaultControl.install/clear/rules/wall_offset_ms` with INTERFACES validation (delay>0, drop/partition==0, skew!=0/no-peers; configured non-self distinct peers; rejected installs mutate nothing).
 
-**Next increment (3.5)** — Recovery.rejoin gate: return only when peer progress caught up *and* repair verified (progress + Files.repair doubles); same volume/identity reused, failures raise `unavailable`.
+**Completed (3.5)** — Recovery.rejoin gate: poll progress → repair once → confirm progress; deadline/repair/regression all fail closed as `unavailable`. Stage 3 exit met (suspicion, DOWN, RECOVERING, storage, rejoin gate).
+
+**Next increment (4.1)** — Fault wiring into transport, delay kind: matching outbound traffic to peer sleeps up to `rpc_ms`; admin reachability preserved.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
