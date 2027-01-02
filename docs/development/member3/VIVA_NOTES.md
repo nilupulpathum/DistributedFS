@@ -133,3 +133,35 @@ Keep the student's explanation separate from peer or agent feedback. Mark unclea
 1. Status is a *local* view (followers answer too, stores null Raft fields). Why must it never be routed through the leader or consensus?
 2. No progress source ⇒ default `follower/0/None`. Why is inventing a plausible leader hint here dangerous for E1 evidence?
 3. `logical` is read via an injected holder because the Clock protocol has no getter. Is widening the shared protocol the right fix, or is composition correct? Who owns that decision?
+
+## Loop 5.3 — internal dispatch (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.3 (51 questions). Must clear before final sign-off.
+
+1. Vote requires sender==candidate and append sender==leader — what spoofing/confusion does each check prevent, and why must they run before `clock.receive`?
+2. A storage ack naming the wrong node (or a blob not matching the key) becomes enveloped `corrupt` 502 at the M3 boundary. Why check results you didn't produce?
+3. Raft routes exist only on voters, storage routes only on stores (404 otherwise). Why is route *absence* safer than a handler that always errors?
+
+## Loop 5.4 — public files routes (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.4 (54 questions). Must clear before final sign-off.
+
+1. Only `created` is a 200 from POST /files; conflicts are bare 409. Why must a replayed identical create return the *original* result shape, and who guarantees that (runtime or M4)?
+2. Oversized is rejected from the declared `size` field before M4 verifies bytes/digest. What could a lying client still force, and where is the real byte bound enforced?
+3. Catalog sorting at the M3 boundary vs trusting M4's order: which owner should guarantee the contract, and what breaks if tests only use a well-ordered double?
+
+## Loop 5.5 — node assembly (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.5 (57 questions). Must clear before final sign-off.
+
+1. `aclose()` cancels the consensus task and suppresses only `CancelledError`. Why must shutdown await cancellation completion rather than fire-and-forget, and what leaks otherwise?
+2. Absent peer factories mean routes are *unregistered* (404), not stubbed successes. Why is honest absence safer for integration evidence?
+3. `__main__` discovers factories dynamically instead of importing peer packages at module top. What breaks at import time on an unsynced branch if you do the naive import?
+
+## Loop 5.6 — dev sync + factory adaptation (2027-01-01)
+
+**Status: ANSWERS PENDING (deferred in batch).** Backlog: Loops 1.1–5.6 (60 questions). Must clear before final sign-off.
+
+1. The merge was clean textually — what *semantic* conflicts can a clean merge still hide, and which tests exposed/didn't expose them here?
+2. M1's Clock has no logical getter, so assembly reads `_counter`. Why is private-attribute coupling a contract smell, and what is the correct contract-change path?
+3. M4's `replication.build` is absent, so `/files` 404s on a healthy node. Why is honest absence better evidence than a stub Files double in production assembly?
