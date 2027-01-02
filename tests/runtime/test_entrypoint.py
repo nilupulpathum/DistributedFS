@@ -5,9 +5,12 @@
 non-zero exit without reaching the deliberate starter exit, and must reach
 that starter exit only after validation passes.
 """
+import httpx
 import os
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -63,8 +66,42 @@ def test_entrypoint_rejects_profile_mismatch_before_starter_exit():
     assert "starter only" not in (result.stdout + result.stderr)
 
 
-def test_entrypoint_reaches_starter_exit_only_after_validation_passes():
-    result = run_entrypoint({"DFS_NODE": "metadata-2", "DFS_CONFIG": DEMO})
-    output = result.stdout + result.stderr
-    assert "starter only" in output
-    assert "configuration error" not in output
+def test_entrypoint_serves_status_after_validation_passes(tmp_path):
+    """Post-sync (Loop 5.6): valid config starts a real node server."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = {k: v for k, v in os.environ.items() if k not in ("DFS_NODE", "DFS_CONFIG")}
+    env.update({
+        "DFS_NODE": "metadata-2", "DFS_CONFIG": DEMO,
+        "DFS_DATA_DIR": str(tmp_path), "DFS_PORT": str(port),
+    })
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "distributedfs.runtime"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        deadline = time.time() + 15
+        status = None
+        while time.time() < deadline:
+            try:
+                response = httpx.get(f"http://127.0.0.1:{port}/status", timeout=1)
+                if response.status_code == 200:
+                    status = response.json()
+                    break
+            except httpx.HTTPError:
+                pass
+            if proc.poll() is not None:
+                break
+            time.sleep(0.1)
+        assert status is not None, "server did not answer /status in time"
+        assert status["node"] == "metadata-2"
+        assert status["role"] in ("follower", "candidate", "leader")
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)

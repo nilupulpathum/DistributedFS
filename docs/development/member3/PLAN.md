@@ -32,7 +32,15 @@ Branch `member3`. Loop 1.1 completed locally (push pending student permission; v
 
 **Completed (5.2)** — Status assembly: `LocalStatus` (voter progress pass-through, storage nulls + count, monitor peers, logical holder) + optional bare `GET /status` route.
 
-**Next increment (5.3)** — Internal route dispatch: enveloped Raft vote/append + storage put/fetch registered to injected M2/M4 handler doubles, sender/role validation, enveloped error mapping.
+**Completed (5.3)** — Internal dispatch: role-gated raft (voters) + storage (stores) routes via shared envelope pipeline (strict parse, sender/role/semantic checks, result identity checks, enveloped error mapping).
+
+**Completed (5.4)** — Public files routes: metadata-only bare POST (created 200 / conflict 409 / malformed 400 / oversized 413), sorted GET catalog, GET blob (404 missing), X-Trace-Id bound or generated.
+
+**Completed (5.5)** — Node assembly: `build_runtime`/`RuntimeBundle` (factory injection, consensus task lifecycle, owned HTTP client), uvicorn `serve`, `__main__` discovery with honest starter exit until factories land on this branch.
+
+**Completed (5.6)** — Synced `origin/dev` (merge `1039b98`, clean, 66 peer files; ahead-3 loops 5.3–5.5 preserved). Real factories verified against assembly signatures; adaptations: `current_trace` package export, clock logical holder (`_counter` fallback — contract gap for CR to M1), storage count wiring, `DFS_PORT`, entrypoint serve test. M4 `replication.build` still absent on dev ⇒ `/files` stays unregistered honestly.
+
+**Next increment (5.7)** — Cluster lifecycle scripts: `scripts/cluster.py` start/status/stop wrappers (distinct dev/demo projects, preserved volumes) and `scripts/faults.py` admin client (partition installs reciprocal cross-pair rules; clear-all). Requires Docker for live proof — host-side parsing/unit tests first.
 
 **Viva debt** — Loops 1.1, 1.2, 2.1 answers deferred by student decision until after implementation; must be completed before final sign-off (see [viva notes](VIVA_NOTES.md)).
 
